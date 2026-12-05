@@ -154,20 +154,20 @@ def _resolve_time(text):
     }
 
 
+def _clean_target(s):
+    s = s.strip()
+    if re.match(r'^to\b', s, re.IGNORECASE):
+        s = re.sub(r'^to\b\s*', '', s, count=1, flags=re.IGNORECASE)
+    if re.match(r'^my\b', s, re.IGNORECASE):
+        s = re.sub(r'^my\b\s*', '', s, count=1, flags=re.IGNORECASE)
+    return s.strip()
+
+
 def _resolve_communication(text, original_input):
     global _PENDING_CONFIRMATION
 
-    if "call" in text or "dial" in text:
-        action = "call"
-        trigger = "call" if "call" in text else "dial"
-    elif "text" in text or "sms" in text or "message" in text:
-        action = "text"
-        trigger = None
-        for word in ["text", "sms", "message"]:
-            if word in text:
-                trigger = word
-                break
-    else:
+    match = re.search(r'\b(call|dial|text|sms|message)\b', original_input, re.IGNORECASE)
+    if not match:
         return {
             "intent": "communication",
             "value": None,
@@ -176,35 +176,84 @@ def _resolve_communication(text, original_input):
             "message": "Could not determine communication action"
         }
 
-    lower_tokens = text.split()
-    original_tokens = original_input.split()
-    target = None
-    if trigger in lower_tokens:
-        idx = lower_tokens.index(trigger)
-        if idx + 1 < len(original_tokens):
-            target = " ".join(original_tokens[idx + 1:])
+    verb = match.group(1).lower()
+    remainder = original_input[match.end():]
 
-    if target is None:
+    if verb in ("call", "dial"):
+        action = "call"
+        target = _clean_target(remainder)
+        if not target:
+            return {
+                "intent": "communication",
+                "value": None,
+                "confirmation_code": None,
+                "success": False,
+                "message": "Missing required parameter: target"
+            }
+
+        value = {"action": action, "target": target}
+        code = _make_confirmation_code("communication", value)
+        _PENDING_CONFIRMATION = {"token": code, "intent": "communication", "value": value}
+
         return {
             "intent": "communication",
             "value": None,
-            "confirmation_code": None,
-            "success": False,
-            "message": "Missing required parameter: target"
+            "confirmation_code": code,
+            "success": True,
+            "requires_confirmation": True,
+            "message": f"Call {target}? (yes/no)"
         }
+    else:
+        action = "text"
+        separators = [" saying ", " that ", ":"]
+        lower_rem = remainder.lower()
 
-    value = {"action": action, "target": target}
-    code = _make_confirmation_code("communication", value)
-    _PENDING_CONFIRMATION = {"token": code, "intent": "communication", "value": value}
+        best_pos = -1
+        best_sep = None
 
-    return {
-        "intent": "communication",
-        "value": None,
-        "confirmation_code": code,
-        "success": True,
-        "requires_confirmation": True,
-        "message": f"{action.capitalize()} {target}? (yes/no)"
-    }
+        for sep in separators:
+            pos = lower_rem.find(sep)
+            if pos != -1:
+                if best_pos == -1 or pos < best_pos:
+                    best_pos = pos
+                    best_sep = sep
+
+        if best_pos == -1:
+            return {
+                "intent": "communication",
+                "value": None,
+                "confirmation_code": None,
+                "success": False,
+                "message": "Use: text <contact> saying <message>"
+            }
+
+        raw_target = remainder[:best_pos]
+        raw_body = remainder[best_pos + len(best_sep):]
+
+        target = _clean_target(raw_target)
+        body = raw_body.strip()
+
+        if not target or not body:
+            return {
+                "intent": "communication",
+                "value": None,
+                "confirmation_code": None,
+                "success": False,
+                "message": "Use: text <contact> saying <message>"
+            }
+
+        value = {"action": action, "target": target, "body": body}
+        code = _make_confirmation_code("communication", value)
+        _PENDING_CONFIRMATION = {"token": code, "intent": "communication", "value": value}
+
+        return {
+            "intent": "communication",
+            "value": None,
+            "confirmation_code": code,
+            "success": True,
+            "requires_confirmation": True,
+            "message": f"Text {target}: {body}? (yes/no)"
+        }
 
 
 def _resolve_web(text, original_input):
