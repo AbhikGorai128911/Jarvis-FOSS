@@ -1,108 +1,38 @@
-from pydoc import text
+import re
 
 
 def classify(user_input):
 
     text = user_input.lower()
 
-    if text.startswith("remember"):
+    if re.match(r"^remember\b", text):
         return "memory"
 
-    if text.startswith("what is"):
+    if re.match(r"^what\s+is\b", text):
         return "memory"
 
-    if any(word in text for word in [
-        "time",
-        "clock"
-    ]):
+    if re.search(r"\b(time|clock)\b", text):
         return "time"
 
-    if any(word in text for word in [
-        "message",
-        "text",
-        "sms",
-        "call",
-        "dial",
-        "phone"
-    ]):
+    if re.search(r"\b(message|messages|text|sms|call|dial|phone)\b", text):
         return "communication"
 
-    if any(word in text for word in [
-        "bluetooth",
-        "wifi",
-        "mobile data",
-        "hotspot",
-        "airplane mode",
-        "volume",
-        "brightness",
-        "torch",
-        "data",
-        "airplane",
-        "flash",
-        "flashlight",
-        "battery",
-        "display"
-    ]):
+    if re.search(r"\b(bluetooth|wifi|mobile data|hotspot|airplane mode|volume|brightness|torch|data|airplane|flash|flashlight|battery|display)\b", text):
         return "device"
 
-    if any(word in text for word in [
-        "music",
-        "song",
-        "play music",
-        "spotify",
-        "metro"
-    ]):
+    if re.search(r"\b(music|song|songs|play music|spotify|metro)\b", text):
         return "music"
 
-    if any(word in text for word in [
-        "youtube",
-        "github",
-        "reddit",
-        "chatgpt",
-        "stackoverflow",
-        "watch",
-        "live",
-        "score",
-        "match",
-        "video",
-        "picture",
-        "image",
-        "diagram",
-        "photo"
-    ]):
+    if re.search(r"\b(youtube|github|reddit|chatgpt|stackoverflow|watch|live|score|match|video|videos|picture|pictures|image|images|diagram|diagrams|photo|photos)\b", text):
         return "browser"
 
-    if any(word in text for word in [
-        "search",
-        "google",
-        "web",
-        "internet",
-        "who is"
-    ]):
+    if re.search(r"\b(search|google|web|internet|who is)\b", text):
         return "web"
 
-    if any(word in text for word in [
-        "file",
-        "folder",
-        "directory",
-        "list files",
-        "create"
-    ]):
+    if re.search(r"\b(file|files|folder|folders|directory|directories|list files|create)\b", text):
         return "files"
 
-    if any(word in text for word in [
-        "open",
-        "launch",
-        "start",
-        "shutdown",
-        "power off",
-        "poweroff",
-        "restart",
-        "reboot"
-    ]):
+    if re.search(r"\b(open|launch|start|shutdown|power off|poweroff|restart|reboot)\b", text):
         return "system"
-    
-
-
 
     return "unknown"
