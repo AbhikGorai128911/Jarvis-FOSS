@@ -11,6 +11,7 @@ import time
 import urllib.request
 import urllib.parse
 import json
+import re
 
 _PENDING_CONFIRMATION = None
 
@@ -77,15 +78,53 @@ def _resolve_files(text, original_input):
 
 
 def _resolve_device(text):
-    if "torch" in text or "flashlight" in text:
-        device, state = "torch", "on"
-    elif "battery" in text:
+    has_on = bool(re.search(r'\b(on|enable)\b', text))
+    has_off = bool(re.search(r'\b(off|disable)\b', text))
+
+    if re.search(r'\b(torch|flashlight|flash)\b', text):
+        device = "torch"
+        if has_on and has_off:
+            return {
+                "intent": "device",
+                "value": None,
+                "confirmation_code": None,
+                "success": False,
+                "message": "Conflicting states specified"
+            }
+        if not has_on and not has_off:
+            return {
+                "intent": "device",
+                "value": None,
+                "confirmation_code": None,
+                "success": False,
+                "message": "Missing required parameter: state"
+            }
+        state = "on" if has_on else "off"
+    elif re.search(r'\bwifi\b', text):
+        device = "wifi"
+        if has_on and has_off:
+            return {
+                "intent": "device",
+                "value": None,
+                "confirmation_code": None,
+                "success": False,
+                "message": "Conflicting states specified"
+            }
+        state = "on" if has_on else ("off" if has_off else None)
+    elif re.search(r'\bbluetooth\b', text):
+        device = "bluetooth"
+        if has_on and has_off:
+            return {
+                "intent": "device",
+                "value": None,
+                "confirmation_code": None,
+                "success": False,
+                "message": "Conflicting states specified"
+            }
+        state = "on" if has_on else ("off" if has_off else None)
+    elif re.search(r'\bbattery\b', text):
         device, state = "battery", None
-    elif "bluetooth" in text:
-        device, state = "bluetooth", None
-    elif "wifi" in text:
-        device, state = "wifi", None
-    elif "volume" in text:
+    elif re.search(r'\bvolume\b', text):
         device, state = "volume", None
     else:
         return {
