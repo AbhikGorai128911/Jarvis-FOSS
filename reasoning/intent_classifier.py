@@ -11,6 +11,9 @@ def classify(user_input):
     if re.match(r"^what\s+is\b", text):
         return "memory"
 
+    if re.match(r"^(?:please\s+)?(?:call|dial|text|sms|message|send\s+a\s+message|send\s+message|send\s+a\s+text|send\s+sms)\b", text):
+        return "communication"
+
     if re.search(r"\b(time|clock)\b", text):
         return "time"
 

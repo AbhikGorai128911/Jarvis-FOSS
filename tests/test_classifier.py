@@ -11,6 +11,11 @@ class TestIntentClassifier(unittest.TestCase):
         self.assertEqual(classify("list files"), "files")
         self.assertEqual(classify("call mom"), "communication")
         self.assertEqual(classify("turn on wifi"), "device")
+        self.assertEqual(classify("text mom saying what time are you coming"), "communication")
+        self.assertEqual(classify("please call Dad"), "communication")
+        self.assertEqual(classify("send a message to Rahul saying turn on wifi"), "communication")
+        self.assertEqual(classify("what time is it"), "time")
+        self.assertEqual(classify("call time"), "communication")
 
 if __name__ == "__main__":
     unittest.main()
