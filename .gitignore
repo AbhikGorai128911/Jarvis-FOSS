@@ -3,3 +3,4 @@ models/
 memory/conversations.db
 __pycache__/
 *.pyc
+session-*.md
