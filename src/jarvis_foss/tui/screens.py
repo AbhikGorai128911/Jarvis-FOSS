@@ -13,12 +13,39 @@ from textual.events import Resize
 from textual.screen import Screen
 from textual.widgets import Input, Static
 
+#: /help text listing both app and backend commands.
+#: Every line fits within 40 columns.
+HELP_TEXT = (
+    "App commands (type /command):\n"
+    "  /help   Show this help\n"
+    "  /clear  Clear output log\n"
+    "  /exit   Quit Jarvis-FOSS\n"
+    "\n"
+    "Backend commands (type command):\n"
+    "  battery       Show battery status\n"
+    "  torch on|off  Turn flashlight on/off\n"
+    "  clip get      Get clipboard text\n"
+    "  clip set <t>  Set clipboard text\n"
+    "  volume        Show audio volumes\n"
+    "  volume <l>    Set music volume\n"
+    "  volume <s> <l>  Set stream volume\n"
+    "  brightness <0-255>  Set brightness\n"
+    "  vibrate [s]   Vibrate 1-10 seconds\n"
+    "  toast <t>     Show a toast message\n"
+    "  notify <t>    Show a notification\n"
+    "  say <t>       Speak text aloud\n"
+    "  wifi          Show Wi-Fi info\n"
+    "  location      Get device location"
+)
+
+#: Short error for unknown slash commands.
+UNKNOWN_SLASH_ERROR = "Unknown slash command. Type /help to see available commands."
+
 
 class MainScreen(Screen):
     """Main application screen: home hero, output log, input bar, key hints."""
 
     BINDINGS = [
-        Binding("ctrl+l", "clear", "Clear", show=True),
         Binding("ctrl+c", "quit", "Quit", priority=True),
         Binding("ctrl+q", "quit", "Quit", show=True),
     ]
@@ -37,7 +64,7 @@ class MainScreen(Screen):
         )
         yield OutputLog(id="output")
         yield Container(
-            Input(placeholder="Type a command... (help)", id="command-input"),
+            Input(placeholder="Type a command... (/help)", id="command-input"),
             id="input-bar",
         )
         yield KeyHints(id="key-hints")
@@ -69,8 +96,37 @@ class MainScreen(Screen):
 
     @work
     async def _handle_command(self, raw: str) -> None:
-        """Run a command in a background worker so the UI stays responsive."""
+        """Run a command in a background worker so the UI stays responsive.
+
+        Slash commands (/help, /clear, /exit) are handled by the TUI itself
+        and never reach the parser or router. Everything else goes to the
+        backend router.
+        """
         output = self.query_one("#output", OutputLog)
+
+        if raw.strip().startswith("/"):
+            stripped = raw.strip().lstrip("/").strip()
+            name = stripped.split()[0].lower() if stripped else ""
+
+            if name == "clear":
+                output.clear()
+                self._show_home()
+                output.write_line("")
+                output.scroll_end()
+                return
+
+            self._show_output()
+            output.write_line(f"> {raw}")
+            if name == "help":
+                output.write_line(HELP_TEXT)
+            elif name == "exit":
+                self.app.exit()
+            else:
+                output.write_line(UNKNOWN_SLASH_ERROR)
+            output.write_line("")
+            output.scroll_end()
+            return
+
         result = await self._router.execute(raw)
         if result.action == "clear":
             output.clear()

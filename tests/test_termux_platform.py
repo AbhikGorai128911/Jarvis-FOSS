@@ -86,6 +86,20 @@ class TestTermuxPlatform(unittest.TestCase):
                 run(platform.get_battery())
             self.assertIn("invalid JSON", str(ctx.exception))
 
+    def test_json_error_key_raises_platform_error(self):
+        """Termux:API returning {"error": ...} with exit 0 must raise PlatformError."""
+        proc = _FakeProc(
+            stdout=b'{"error": "Need WRITE_SETTINGS permission"}', returncode=0
+        )
+        with patch(
+            "jarvis_foss.platforms.termux.asyncio.create_subprocess_exec",
+            return_value=proc,
+        ):
+            platform = _platform_with_tools()
+            with self.assertRaises(PlatformError) as ctx:
+                run(platform.set_brightness(128))
+            self.assertIn("Need WRITE_SETTINGS permission", str(ctx.exception))
+
     def test_nonzero_returncode_raises_platform_error(self):
         proc = _FakeProc(stdout=b"", stderr=b"permission denied", returncode=1)
         with patch(

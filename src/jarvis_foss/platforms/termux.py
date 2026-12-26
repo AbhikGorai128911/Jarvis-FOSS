@@ -20,11 +20,31 @@ from jarvis_foss.platforms.base import (
 
 TIMEOUT_SECONDS = 5.0
 
-_TERMUX_API_TOOLS = ("termux-battery-status", "termux-torch")
+#: All Termux:API binaries this platform depends on.
+_TERMUX_API_TOOLS = (
+    "termux-battery-status",
+    "termux-torch",
+    "termux-clipboard-get",
+    "termux-clipboard-set",
+    "termux-volume",
+    "termux-brightness",
+    "termux-vibrate",
+    "termux-toast",
+    "termux-notification",
+    "termux-tts-speak",
+    "termux-wifi-connectioninfo",
+    "termux-location",
+)
+
+# Slow commands need longer timeouts so they don't freeze the UI.
+_SLOW_TIMEOUTS = {
+    "termux-location": 15.0,
+    "termux-tts-speak": 10.0,
+}
 
 
 class TermuxPlatform(Platform):
-    """Platform backed by Termux:API binaries (termux-battery-status, termux-torch)."""
+    """Platform backed by Termux:API binaries."""
 
     def __init__(self) -> None:
         self._missing_tools = [
@@ -41,7 +61,12 @@ class TermuxPlatform(Platform):
                 f"Missing binaries: {', '.join(self._missing_tools)}"
             )
 
-    async def _run(self, *args: str) -> dict[str, Any] | str:
+    async def _run(
+        self,
+        *args: str,
+        timeout: float = TIMEOUT_SECONDS,
+        expect_json: bool = True,
+    ) -> dict[str, Any] | str:
         self._ensure_tools_available()
 
         proc = await asyncio.create_subprocess_exec(
@@ -52,14 +77,14 @@ class TermuxPlatform(Platform):
 
         try:
             stdout, stderr = await asyncio.wait_for(
-                proc.communicate(), timeout=TIMEOUT_SECONDS
+                proc.communicate(), timeout=timeout
             )
         except asyncio.TimeoutError:
             proc.kill()
             await proc.wait()
             missing = " ".join(args)
             raise MissingTermuxAPIError(
-                f"Termux:API command timed out after {TIMEOUT_SECONDS:.0f}s: {missing}\n"
+                f"Termux:API command timed out after {timeout:.0f}s: {missing}\n"
                 "Check BOTH:\n"
                 "  1. The termux-api package is installed (pkg install termux-api), and\n"
                 "  2. The Termux:API Android app is running/enabled.\n\n"
@@ -75,12 +100,19 @@ class TermuxPlatform(Platform):
             )
 
         text = stdout.decode(errors="replace").strip()
-        try:
-            return json.loads(text) if text else {}
-        except json.JSONDecodeError:
-            raise PlatformError(
-                f"Termux:API returned invalid JSON from {args[0]}: {text!r}"
-            )
+        if expect_json:
+            try:
+                data = json.loads(text) if text else {}
+            except json.JSONDecodeError:
+                raise PlatformError(
+                    f"Termux:API returned invalid JSON from {args[0]}: {text!r}"
+                )
+            if isinstance(data, dict) and "error" in data:
+                raise PlatformError(
+                    f"Termux:API error from {args[0]}: {data['error']}"
+                )
+            return data
+        return text
 
     async def get_battery(self) -> BatteryInfo:
         data = await self._run("termux-battery-status")
@@ -94,6 +126,75 @@ class TermuxPlatform(Platform):
 
     async def set_torch(self, enabled: bool) -> None:
         await self._run("termux-torch", "on" if enabled else "off")
+
+    # --- clip ---
+    async def get_clipboard(self) -> str:
+        result = await self._run("termux-clipboard-get", expect_json=False)
+        assert isinstance(result, str)
+        return result
+
+    async def set_clipboard(self, text: str) -> None:
+        await self._run("termux-clipboard-set", *text.split())
+
+    # --- volume ---
+    async def get_volume(self) -> str:
+        result = await self._run("termux-volume", expect_json=False)
+        assert isinstance(result, str)
+        return result
+
+    async def set_volume(self, stream: str, level: int) -> None:
+        await self._run("termux-volume", stream, str(level))
+
+    # --- brightness ---
+    async def set_brightness(self, level: int) -> None:
+        await self._run("termux-brightness", str(level))
+
+    # --- vibrate ---
+    async def vibrate(self, seconds: int = 1) -> None:
+        await self._run("termux-vibrate", "-d", str(seconds * 1000))
+
+    # --- toast ---
+    async def toast(self, text: str) -> None:
+        await self._run("termux-toast", *text.split())
+
+    # --- notify ---
+    async def notify(self, text: str) -> None:
+        await self._run("termux-notification", "--content", text)
+
+    # --- say (slow) ---
+    async def speak(self, text: str) -> None:
+        await self._run("termux-tts-speak", *text.split(), timeout=_SLOW_TIMEOUTS["termux-tts-speak"])
+
+    # --- wifi ---
+    async def get_wifi(self) -> str:
+        data = await self._run("termux-wifi-connectioninfo")
+        assert isinstance(data, dict)
+        ssid = data.get("ssid", "unknown")
+        rssi = data.get("rssi", "unknown")
+        freq = data.get("frequency_mhz", "unknown")
+        return f"Wi-Fi: {ssid}  signal {rssi} dBm  {freq} MHz"
+
+    # --- location (slow) ---
+    async def get_location(self) -> str:
+        data = await self._run(
+            "termux-location",
+            "-p",
+            "gps",
+            "-r",
+            "once",
+            timeout=_SLOW_TIMEOUTS["termux-location"],
+        )
+        assert isinstance(data, dict)
+        lat = data.get("latitude", "?")
+        lon = data.get("longitude", "?")
+        alt = data.get("altitude", "?")
+        acc = data.get("accuracy", "?")
+        return (
+            f"Latitude: {lat}\n"
+            f"Longitude: {lon}\n"
+            f"Altitude: {alt} m\n"
+            f"Accuracy: ±{acc} m"
+        )
 
     @staticmethod
     def _to_float(value: Any) -> float | None:
