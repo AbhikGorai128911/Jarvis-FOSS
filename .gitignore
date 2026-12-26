@@ -26,3 +26,8 @@ __pycache__/
 .ruff_cache/
 node_modules/
 *.tmp
+
+# Python packaging
+*.egg-info/
+build/
+dist/
