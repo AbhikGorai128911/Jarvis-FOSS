@@ -195,6 +195,35 @@ class TestHeadless(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertTrue(screen.has_class("home"))
 
+    def _rendered_lines(self, screen) -> list[str]:
+        strips = screen._compositor.render_strips(screen.size)
+        return [strip.text for strip in strips]
+
+    def _assert_logo_centered(self, screen, logo) -> None:
+        lines = self._rendered_lines(screen)
+        logo_lines = lines[logo.region.y : logo.region.bottom]
+        self.assertTrue(logo_lines, "Logo has no rendered lines")
+        width = screen.region.width
+        for line in logo_lines:
+            self.assertEqual(len(line), width)
+        left_spaces = min(len(line) - len(line.lstrip()) for line in logo_lines)
+        right_spaces = min(len(line) - len(line.rstrip()) for line in logo_lines)
+        self.assertLessEqual(
+            abs(left_spaces - right_spaces),
+            1,
+            f"Logo not centred at {width} cols: left={left_spaces}, right={right_spaces}, lines={logo_lines!r}",
+        )
+
+    async def test_logo_centered_rendered_56_and_40_cols(self) -> None:
+        self.assertEqual(len({len(row) for row in LOGO_ROWS}), 1)
+        for cols in (56, 40):
+            app = JarvisApp(platform=self.platform)
+            async with app.run_test(size=(cols, 20)) as pilot:
+                await pilot.pause()
+                screen = app.screen
+                logo = screen.query_one("#logo")
+                self._assert_logo_centered(screen, logo)
+
 
 if __name__ == "__main__":
     unittest.main()

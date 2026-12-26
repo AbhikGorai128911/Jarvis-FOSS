@@ -85,7 +85,7 @@ Screen.home #home-hero {
 }
 
 #logo {
-    width: auto;
+    width: 100%;
     height: auto;
     content-align: center middle;
     text-align: center;
