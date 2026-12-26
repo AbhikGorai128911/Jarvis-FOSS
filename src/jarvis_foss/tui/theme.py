@@ -1,51 +1,150 @@
-"""Color palette and responsive TCSS for the Jarvis-FOSS TUI.
+"""Color palette, logo builder, and TCSS for the Jarvis-FOSS TUI.
 
-Designed to fit narrow portrait phone screens (~40 columns) while scaling
-up cleanly on wider terminals.
+Designed in the style of OpenCode's home screen: near-black background,
+centred logo with JARVIS (#2DD4BF), dash (#6B7280), FOSS (#22D3EE),
+version underneath, dark grey input panel with a left accent bar, and
+key hints on their own line below.
 """
 
+from rich.text import Text
 from textual.theme import Theme
 
 PALETTE = {
-    "surface": "#0f1216",
-    "panel": "#171c23",
+    "surface": "#0b0d10",
+    "panel": "#161b22",
     "border": "#2c3440",
     "text": "#e8eaee",
-    "muted": "#8b93a1",
-    "accent": "#4fc3a7",
+    "muted": "#6B7280",
+    "accent": "#2DD4BF",
+    "cyan": "#22D3EE",
     "warn": "#ffab6b",
     "error": "#ff6b6b",
-    "ok": "#5ed28f",
+    "ok": "#2DD4BF",
 }
+
+#: Exact 3-row block-letter logo (45 columns wide).
+LOGO_ROWS = (
+    "  █ █▀█ █▀█ █ █ ▀█▀ █▀▀       █▀▀ █▀█ █▀▀ █▀▀",
+    "▄ █ █▀█ █▀▄ █ █  █  ▀▀█  ▀▀▀  █▀▀ █ █ ▀▀█ ▀▀█",
+    "▀▀▀ ▀ ▀ ▀ ▀  ▀  ▀▀▀ ▀▀▀       ▀   ▀▀▀ ▀▀▀ ▀▀▀",
+)
+
+LOGO_MIN_COLS = 47
+
+# Column boundaries inside LOGO_ROWS (each row is 45 characters).
+_JARVIS_END = 23
+_DASH_END = 30
+
+
+def build_logo(width: int) -> Text:
+    """Return the styled logo Text for the given terminal width.
+
+    Below 47 columns, returns a plain one-line ``JARVIS-FOSS`` in the
+    same colours. At or above 47 columns, returns the exact 3-row logo
+    with ``no_wrap=True``.
+    """
+    text = Text(no_wrap=True, overflow="crop")
+    if width < LOGO_MIN_COLS:
+        text.append("JARVIS", style=PALETTE["accent"])
+        text.append("-", style=PALETTE["muted"])
+        text.append("FOSS", style=PALETTE["cyan"])
+        return text
+
+    for idx, row in enumerate(LOGO_ROWS):
+        if idx:
+            text.append("\n")
+        text.append(row[:_JARVIS_END], style=PALETTE["accent"])
+        text.append(row[_JARVIS_END:_DASH_END], style=PALETTE["muted"])
+        text.append(row[_DASH_END:], style=PALETTE["cyan"])
+    return text
+
 
 JARVIS_TCSS = """
 Screen {
-    background: $surface;
+    background: #0b0d10;
+    color: #e8eaee;
+    layout: vertical;
+    scrollbar-size: 0 0;
+}
+
+Screen.home {
+    align: center middle;
+    padding: 0 1 2 1;
+}
+
+#home-hero {
+    display: none;
+    height: auto;
+    width: 100%;
+    align: center middle;
+    margin-bottom: 1;
+}
+
+Screen.home #home-hero {
+    display: block;
+}
+
+#logo {
+    width: auto;
+    height: auto;
+    content-align: center middle;
+    text-align: center;
+}
+
+#version {
+    width: 100%;
+    height: 1;
+    color: #22D3EE;
+    content-align: center middle;
+    text-align: center;
+    margin-top: 1;
+}
+
+#output {
+    display: block;
+    height: 1fr;
+    width: 100%;
+    background: #0b0d10;
+    color: #e8eaee;
+    padding: 0 1;
+    scrollbar-size: 0 0;
+}
+
+Screen.home #output {
+    display: none;
 }
 
 #input-bar {
-    dock: bottom;
     height: 3;
-    background: $panel;
-    border-top: heavy $border;
-    color: $text;
+    width: 100%;
+    background: #161b22;
+    border: none;
+    border-left: thick #2DD4BF;
     padding: 0 1;
-}
-
-#key-hints {
-    dock: bottom;
-    height: 1;
-    background: $surface;
-    color: $secondary;
-    padding: 0 1;
-    text-align: right;
+    align: left middle;
 }
 
 #command-input {
     width: 1fr;
-    background: $surface;
+    height: 1;
+    background: #161b22;
     border: none;
-    color: $text;
+    color: #e8eaee;
+    padding: 0;
+}
+
+#command-input:focus {
+    border: none;
+}
+
+#key-hints {
+    height: 1;
+    width: 100%;
+    background: #0b0d10;
+    color: #6B7280;
+    content-align: center middle;
+    text-align: center;
+    margin-top: 1;
 }
 """
 

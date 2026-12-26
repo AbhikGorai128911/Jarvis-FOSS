@@ -8,6 +8,7 @@ import unittest
 
 from jarvis_foss.tui.app import JarvisApp
 from jarvis_foss.tui.screens import MainScreen
+from jarvis_foss.tui.theme import LOGO_ROWS
 from jarvis_foss.tui.widgets import KeyHints, OutputLog
 from tests.fake_platform import FakePlatform
 from jarvis_foss.core.models import BatteryInfo
@@ -117,6 +118,82 @@ class TestHeadless(unittest.IsolatedAsyncioTestCase):
             await pilot.press("ctrl+q")
             await pilot.pause()
             self.assertFalse(self.app.is_running)
+
+    def _assert_no_vertical_overlap(self, widgets) -> None:
+        regions = [(w.id, w.region) for w in widgets]
+        for i in range(len(regions)):
+            id_a, a = regions[i]
+            for j in range(i + 1, len(regions)):
+                id_b, b = regions[j]
+                overlaps = a.overlaps(b)
+                self.assertFalse(
+                    overlaps,
+                    f"Widgets {id_a} ({a}) and {id_b} ({b}) overlap",
+                )
+
+    async def test_home_layout_56_cols_no_wrap_or_overlap(self) -> None:
+        async with self.app.run_test(size=(56, 20)) as pilot:
+            await pilot.pause()
+            screen = self.app.screen
+            logo = screen.query_one("#logo")
+            version = screen.query_one("#version")
+            input_bar = screen.query_one("#input-bar")
+            hints = screen.query_one("#key-hints")
+
+            # Exact 3-row logo, no wrapping.
+            rendered = logo.render().plain
+            self.assertEqual(rendered.splitlines(), list(LOGO_ROWS))
+            self.assertEqual(logo.region.height, 3)
+
+            # No visible scrollbar strip.
+            output = screen.query_one("#output")
+            self.assertEqual(output.styles.scrollbar_size_vertical, 0)
+            self.assertEqual(screen.styles.scrollbar_size_vertical, 0)
+
+            # No overlaps, strict top-to-bottom order.
+            self._assert_no_vertical_overlap([logo, version, input_bar, hints])
+            self.assertLessEqual(logo.region.bottom, version.region.y)
+            self.assertLessEqual(version.region.bottom, input_bar.region.y)
+            self.assertLessEqual(input_bar.region.bottom, hints.region.y)
+            self.assertLessEqual(hints.region.bottom, screen.region.bottom)
+
+            # First command hides logo and shows output; clear brings logo back.
+            await self._run_command(pilot, "help")
+            self.assertFalse(screen.has_class("home"))
+            self.assertTrue(output.display)
+            self._assert_no_vertical_overlap([output, input_bar, hints])
+
+            await self._run_command(pilot, "clear")
+            self.assertTrue(screen.has_class("home"))
+            self.assertEqual(logo.render().plain.splitlines(), list(LOGO_ROWS))
+
+    async def test_home_layout_40_cols_compact_no_wrap_or_overlap(self) -> None:
+        async with self.app.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            screen = self.app.screen
+            logo = screen.query_one("#logo")
+            version = screen.query_one("#version")
+            input_bar = screen.query_one("#input-bar")
+            hints = screen.query_one("#key-hints")
+
+            # Below 47 columns: plain one-line JARVIS-FOSS.
+            rendered = logo.render().plain
+            self.assertEqual(rendered, "JARVIS-FOSS")
+            self.assertEqual(logo.region.height, 1)
+
+            # No overlaps, fits within 40x20.
+            self._assert_no_vertical_overlap([logo, version, input_bar, hints])
+            self.assertLessEqual(logo.region.bottom, version.region.y)
+            self.assertLessEqual(version.region.bottom, input_bar.region.y)
+            self.assertLessEqual(input_bar.region.bottom, hints.region.y)
+            self.assertLessEqual(hints.region.bottom, screen.region.bottom)
+
+            # Ctrl+L brings logo back after a command.
+            await self._run_command(pilot, "battery")
+            self.assertFalse(screen.has_class("home"))
+            await pilot.press("ctrl+l")
+            await pilot.pause()
+            self.assertTrue(screen.has_class("home"))
 
 
 if __name__ == "__main__":
