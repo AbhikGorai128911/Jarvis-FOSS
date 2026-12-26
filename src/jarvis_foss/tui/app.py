@@ -12,15 +12,8 @@ from jarvis_foss.tui.screens import MainScreen
 from jarvis_foss.tui.theme import JARVIS_TCSS, JARVIS_THEME
 
 from textual.app import App, ComposeResult
-from textual.message import Message
 
-
-class BatteryUpdated(Message):
-    """Posted by the background battery worker when a new reading arrives."""
-
-    def __init__(self, info: BatteryInfo) -> None:
-        super().__init__()
-        self.info = info
+JARVIS_THEME = JARVIS_THEME  # Keep theme reference
 
 
 class JarvisApp(App[None]):
@@ -34,31 +27,20 @@ class JarvisApp(App[None]):
         self._platform: Platform = platform or TermuxPlatform()
 
     def compose(self) -> ComposeResult:
+        # MainScreen is installed and pushed in on_mount.
         yield MainScreen(CommandRouter(self._platform), self._platform)
 
     def on_mount(self) -> None:
-        self.theme = JARVIS_THEME
-        self._battery_worker = self.run_worker(self._refresh_battery_loop, exclusive=True)
+        # Register the theme, then select it by name.
+        self.register_theme(JARVIS_THEME)
+        self.theme = JARVIS_THEME.name
+        self.install_screen(
+            MainScreen(CommandRouter(self._platform), self._platform), name="main"
+        )
+        self.push_screen("main")
 
-    def on_battery_updated(self, event: BatteryUpdated) -> None:
-        """Update the status panel when a battery reading arrives."""
-        try:
-            self.query_one(MainScreen).on_battery_updated(event.info)
-        except Exception:
-            pass
-
-    async def _refresh_battery_loop(self) -> None:
-        """Periodically refresh battery status in the background without blocking the UI."""
-        import asyncio
-
-        while True:
-            try:
-                info = await self._platform.get_battery()
-                self.post_message(BatteryUpdated(info))
-            except Exception:
-                # Keep the UI responsive: never surface battery worker errors inline.
-                pass
-            await asyncio.sleep(30)
+    def on_input_submitted(self, event) -> None:
+        pass
 
 
 def main(argv: list[str] | None = None) -> int:

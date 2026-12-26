@@ -23,47 +23,6 @@ Screen {
     background: $surface;
 }
 
-#header {
-    dock: top;
-    height: 3;
-    background: $panel;
-    border-bottom: heavy $border;
-    color: $text;
-    padding: 0 1;
-}
-
-#title {
-    text-style: bold;
-    color: $accent;
-}
-
-#status-panel {
-    dock: top;
-    height: 3;
-    background: $surface;
-    border-bottom: heavy $border;
-    color: $muted;
-    padding: 0 1;
-    layout: horizontal;
-}
-
-#status-battery {
-    width: 1fr;
-}
-
-#status-time {
-    width: 1fr;
-    align: right middle;
-}
-
-#output {
-    height: 1fr;
-    background: $surface;
-    color: $text;
-    padding: 1;
-    border-bottom: heavy $border;
-}
-
 #input-bar {
     dock: bottom;
     height: 3;
@@ -77,7 +36,7 @@ Screen {
     dock: bottom;
     height: 1;
     background: $surface;
-    color: $muted;
+    color: $secondary;
     padding: 0 1;
     text-align: right;
 }
