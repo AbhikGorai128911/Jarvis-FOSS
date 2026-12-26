@@ -123,6 +123,75 @@ class CommandRouter:
                 return CommandResult(ok=False, message=str(exc))
             return CommandResult(ok=True, message=info)
 
+        if name == "photo":
+            try:
+                path = await self._platform.take_photo(command.args[0])
+            except PlatformError as exc:
+                return CommandResult(ok=False, message=str(exc))
+            return CommandResult(ok=True, message=f"Photo saved: {path}")
+
+        if name == "record":
+            try:
+                message = await self._platform.record_audio(command.args[0])
+            except PlatformError as exc:
+                return CommandResult(ok=False, message=str(exc))
+            except Exception as exc:
+                # Catch unexpected errors and show a short error message
+                return CommandResult(ok=False, message="Recording error: " + str(exc))
+            return CommandResult(ok=True, message=message)
+
+        if name == "play":
+            try:
+                # play_media(file_path, "play") - second arg is the action
+                text = await self._platform.play_media(command.args[0], "play")
+            except PlatformError as exc:
+                # PlatformError with "File not found" message
+                if "File not found" in str(exc):
+                    return CommandResult(ok=False, message=f"File not found: {command.args[0]}")
+                return CommandResult(ok=False, message=str(exc))
+            # termux-media-player prints plain text (e.g. "Now Playing: x", "Paused playback")
+            # Treat any non-error output as success
+            if text and not text.startswith("Error"):
+                return CommandResult(ok=True, message=f"Playback: {text.strip()}")
+            return CommandResult(ok=True, message="Playback ready.")
+
+        if name == "media":
+            try:
+                # media_pause_resume_stop takes the subcommand: "pause", "resume", or "stop"
+                text = await self._platform.media_pause_resume_stop(command.args[0])
+            except PlatformError as exc:
+                return CommandResult(ok=False, message=str(exc))
+            # Return the player's own text output
+            return CommandResult(ok=True, message=f"Media: {text.strip()}")
+
+        if name == "listen":
+            try:
+                text = await self._platform.speech_to_text()
+            except PlatformError as exc:
+                return CommandResult(ok=False, message=str(exc))
+            return CommandResult(ok=True, message=f"Heard: {text}")
+
+        if name == "share":
+            try:
+                await self._platform.share_file(command.args[0])
+            except PlatformError as exc:
+                return CommandResult(ok=False, message=str(exc))
+            return CommandResult(ok=True, message="File shared.")
+
+        if name == "open":
+            try:
+                await self._platform.open_file(command.args[0])
+            except PlatformError as exc:
+                return CommandResult(ok=False, message=str(exc))
+            return CommandResult(ok=True, message="File opened.")
+
+        if name == "dialog":
+            try:
+                response = await self._platform.show_dialog(command.args[0])
+            except PlatformError as exc:
+                return CommandResult(ok=False, message=str(exc))
+            return CommandResult(ok=True, message=f"Dialog: {response}")
+
         return CommandResult(
             ok=False,
             message=f"Unknown command: '{command.name}'. Type /help to see available commands.",

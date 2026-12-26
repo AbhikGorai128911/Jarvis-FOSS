@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+import os
+from datetime import datetime
 from typing import Any
 
 from jarvis_foss.core.models import BatteryInfo
@@ -18,7 +20,9 @@ from jarvis_foss.platforms.base import (
     PlatformError,
 )
 
-TIMEOUT_SECONDS = 5.0
+TIMEOUT_SECONDS = 10.0
+#: Base directory for Jarvis media (outside the repo).
+_MEDIA_ROOT = os.path.expanduser("~/jarvis-media")
 
 #: All Termux:API binaries this platform depends on.
 _TERMUX_API_TOOLS = (
@@ -34,12 +38,21 @@ _TERMUX_API_TOOLS = (
     "termux-tts-speak",
     "termux-wifi-connectioninfo",
     "termux-location",
+    "termux-camera-photo",
+    "termux-microphone-record",
+    "termux-speech-to-text",
+    "termux-share",
+    "termux-open",
+    "termux-dialog",
+    "termux-media-player",
 )
 
 # Slow commands need longer timeouts so they don't freeze the UI.
 _SLOW_TIMEOUTS = {
     "termux-location": 15.0,
     "termux-tts-speak": 10.0,
+    "termux-speech-to-text": 30.0,
+    "termux-dialog": 120.0,
 }
 
 
@@ -50,6 +63,8 @@ class TermuxPlatform(Platform):
         self._missing_tools = [
             tool for tool in _TERMUX_API_TOOLS if shutil.which(tool) is None
         ]
+        #: Path of the recording started by record_audio("start"), if any.
+        self._recording_file: str | None = None
 
     def _ensure_tools_available(self) -> None:
         if self._missing_tools:
@@ -138,9 +153,15 @@ class TermuxPlatform(Platform):
 
     # --- volume ---
     async def get_volume(self) -> str:
-        result = await self._run("termux-volume", expect_json=False)
-        assert isinstance(result, str)
-        return result
+        data = await self._run("termux-volume", expect_json=True)
+        # data is a list of {"stream": ..., "volume": ..., "max_volume": ...}
+        lines = []
+        for entry in data:
+            stream = entry.get("stream", "?").lower()
+            vol = entry.get("volume", 0)
+            max_vol = entry.get("max_volume", 15)
+            lines.append(f"{stream}: {vol}/{max_vol}")
+        return "\n".join(lines)
 
     async def set_volume(self, stream: str, level: int) -> None:
         await self._run("termux-volume", stream, str(level))
@@ -187,14 +208,240 @@ class TermuxPlatform(Platform):
         assert isinstance(data, dict)
         lat = data.get("latitude", "?")
         lon = data.get("longitude", "?")
-        alt = data.get("altitude", "?")
-        acc = data.get("accuracy", "?")
+        # Round altitude and accuracy to 1 decimal place.
+        alt_value = data.get("altitude")
+        acc_value = data.get("accuracy")
+        alt = (
+            round(float(alt_value), 1)
+            if alt_value is not None and alt_value != "?"
+            else "?"
+        )
+        acc = (
+            round(float(acc_value), 1)
+            if acc_value is not None and acc_value != "?"
+            else "?"
+        )
         return (
             f"Latitude: {lat}\n"
             f"Longitude: {lon}\n"
             f"Altitude: {alt} m\n"
             f"Accuracy: ±{acc} m"
         )
+
+    # --- photo ---
+    async def take_photo(self, camera: str) -> str:
+        os.makedirs(_MEDIA_ROOT, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        out_file = os.path.join(_MEDIA_ROOT, f"photo_{timestamp}.jpg")
+        # Map camera name to ID: back -> 0, front -> 1
+        cam_id = "0" if camera == "back" else "1"
+        # Show "Taking photo..." and use 30s timeout
+        TakingPhoto = "Taking photo..."
+        # Run with 30s timeout for slow camera operation
+        text = await self._run("termux-camera-photo", "-c", cam_id, out_file, expect_json=False, timeout=30.0)
+        # Verify file exists and isn't empty
+        if not os.path.isfile(out_file) or os.path.getsize(out_file) == 0:
+            raise PlatformError(f"Photo saved to {out_file} but file is empty or missing")
+        return out_file
+
+    # --- record audio ---
+    @property
+    def is_recording(self) -> bool:
+        """Whether record_audio("start") has an active recording."""
+        return self._recording_file is not None
+
+    async def stop_recording_on_exit(self) -> None:
+        """Best-effort stop for app shutdown so the microphone is released."""
+        if self._recording_file is None:
+            return
+        try:
+            await self.record_audio("stop")
+        except Exception:
+            # Even if confirming the stop failed, still ask the recorder to quit.
+            try:
+                await self._run(
+                    "termux-microphone-record", "-q", expect_json=False
+                )
+            except Exception:
+                pass
+        finally:
+            self._recording_file = None
+
+    async def record_audio(self, action: str) -> str:
+        """Start or stop recording and return a short user-facing message."""
+        if action == "start":
+            os.makedirs(_MEDIA_ROOT, exist_ok=True)
+            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            out_file = os.path.join(_MEDIA_ROOT, f"recording_{timestamp}.amr")
+            # termux-microphone-record prints plain text, not JSON.
+            # Record for max 5 minutes (300 seconds), amr_nb encoder,
+            # 1 channel, 8000 Hz.
+            await self._run(
+                "termux-microphone-record",
+                "-f",
+                out_file,
+                "-l",
+                "300",
+                "-e",
+                "amr_nb",
+                "-b",
+                "12.2",
+                "-r",
+                "8000",
+                "-c",
+                "1",
+                expect_json=False,
+            )
+            self._recording_file = out_file
+            return f"Recording started: {out_file}"
+
+        if action == "stop":
+            # Stop recording, then confirm the state with -i.
+            await self._run("termux-microphone-record", "-q", expect_json=False)
+            result = await self._run(
+                "termux-microphone-record", "-i", expect_json=True
+            )
+            # _run already decoded JSON into a dict: {"isRecording": false}
+            is_recording = (
+                bool(result.get("isRecording", False))
+                if isinstance(result, dict)
+                else False
+            )
+            if is_recording:
+                raise PlatformError("Recording stop failed: recording still active")
+            saved_file = self._recording_file
+            self._recording_file = None
+            if saved_file is None:
+                return "Recording stopped."
+            return f"Recording saved: {saved_file}"
+
+        raise PlatformError(f"Invalid record action: {action}")
+
+    # --- media pause/resume/stop ---
+    async def media_pause_resume_stop(self, action: str) -> str:
+        # termux-media-player commands: pause, play, stop (resume is not a cmd, use play)
+        # Output is plain text, not JSON
+        if action == "resume":
+            # resume uses the "play" command with no file argument
+            text = await self._run("termux-media-player", "play", expect_json=False)
+        else:
+            text = await self._run("termux-media-player", action, expect_json=False)
+        # Return the plain text output
+        # e.g. "No track to pause", "Paused playback", "Stopped playback"
+        return text.strip() if text else ""
+
+    # --- play media ---
+    async def play_media(self, file_path: str, action: str) -> None:
+        # termux-media-player outputs plain text, not JSON.
+        if action != "play":
+            # pause, resume, stop - no file argument needed
+            await self._run("termux-media-player", action, expect_json=False)
+            return
+
+        # If the path exists as-is, use it.
+        # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
+        # Keep apostrophes that are part of a name (e.g. Don't Stop.flac).
+        expanded = os.path.expanduser(file_path)
+        # Check if the path exists as-is
+        if os.path.exists(expanded):
+            clean_path = expanded
+        else:
+            # Remove matching quotes around path parts
+            parts = expanded.split(os.sep)
+            cleaned_parts = []
+            for part in parts:
+                if len(part) >= 2 and ((part[0] == part[-1] == '"') or (part[0] == part[-1] == "'")):
+                    inner = part[1:-1]
+                    cleaned_parts.append(inner)
+                else:
+                    cleaned_parts.append(part)
+            clean_path = os.sep.join(cleaned_parts)
+            clean_path = os.path.expanduser(clean_path)
+
+        # Check if the resolved path exists
+        if not os.path.exists(clean_path):
+            # File not found - raise PlatformError which router will show as "File not found"
+            raise PlatformError(f"File not found: {file_path}")
+
+        await self._run("termux-media-player", "play", clean_path, expect_json=False)
+
+    # --- speech to text (slow) ---
+    async def speech_to_text(self) -> str:
+        # termux-speech-to-text runs and outputs text to stdout
+        result = await self._run(
+            "termux-speech-to-text", expect_json=False,
+            timeout=_SLOW_TIMEOUTS["termux-speech-to-text"],
+        )
+        assert isinstance(result, str)
+        return result.strip()
+
+    # --- share file ---
+    async def share_file(self, file_path: str) -> None:
+        # termux-share takes the file as a positional argument, no -f flag
+        # If the path exists as-is, use it.
+        # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
+        # Keep apostrophes that are part of a name (e.g. Don't Stop.flac).
+        expanded = os.path.expanduser(file_path)
+        # Check if the path exists as-is
+        if os.path.exists(expanded):
+            clean_path = expanded
+        else:
+            # Remove matching quotes around path parts
+            # Shell-style: remove outermost matching quotes from each path component
+            parts = expanded.split(os.sep)
+            cleaned_parts = []
+            for part in parts:
+                # Check for matching single or double quotes at the start and end
+                if len(part) >= 2 and ((part[0] == part[-1] == '"') or (part[0] == part[-1] == "'")):
+                    # Keep apostrophes that are part of the name (e.g. Don't -> first char is ', last is ')
+                    # But if the whole part is just a quoted name, strip the outer quotes
+                    inner = part[1:-1]
+                    # Only strip if there are no other unescaped quotes inside that would be apostrophes
+                    # Simple heuristic: if removing quotes leaves a reasonable path, do it
+                    cleaned_parts.append(inner)
+                else:
+                    cleaned_parts.append(part)
+            clean_path = os.sep.join(cleaned_parts)
+            # Expand ~ again after quote removal
+            clean_path = os.path.expanduser(clean_path)
+        await self._run("termux-share", clean_path, expect_json=False)
+
+    # --- open file ---
+    async def open_file(self, file_path: str) -> None:
+        # termux-open may require "Allow external apps" permission
+        # If the path exists as-is, use it.
+        # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
+        # Keep apostrophes that are part of a name (e.g. Don't Stop.flac).
+        expanded = os.path.expanduser(file_path)
+        # Check if the path exists as-is
+        if os.path.exists(expanded):
+            clean_path = expanded
+        else:
+            # Remove matching quotes around path parts
+            parts = expanded.split(os.sep)
+            cleaned_parts = []
+            for part in parts:
+                if len(part) >= 2 and ((part[0] == part[-1] == '"') or (part[0] == part[-1] == "'")):
+                    inner = part[1:-1]
+                    cleaned_parts.append(inner)
+                else:
+                    cleaned_parts.append(part)
+            clean_path = os.sep.join(cleaned_parts)
+            clean_path = os.path.expanduser(clean_path)
+        await self._run("termux-open", clean_path, expect_json=False)
+
+    # --- dialog ---
+    async def show_dialog(self, question: str) -> str:
+        # termux-dialog returns JSON: {"code": -1, "text": "user input"} or {"code": 0, "text": "user input"}
+        # code -1 means cancelled, 0 means success
+        result = await self._run("termux-dialog", "-t", question, expect_json=True)
+        # result is a dict like {"code": -1, "text": ""} or {"code": 0, "text": "answer"}
+        if isinstance(result, dict) and "code" in result and "text" in result:
+            if result["code"] == -1 or result["code"] is None:
+                return "Cancelled"
+            return result["text"].strip()
+        # Fallback: return raw text if not JSON
+        return result.strip() if isinstance(result, str) else "Cancelled"
 
     @staticmethod
     def _to_float(value: Any) -> float | None:

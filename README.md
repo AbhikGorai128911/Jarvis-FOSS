@@ -2,9 +2,10 @@
 
 A FOSS phone assistant — fresh start.
 
-## v0.1 Features
+## v0.2 Features
 - Offline Textual terminal UI (`jarvis`) designed for narrow portrait phone screens (~40 columns) and resizing
-- Commands: `help`, `clear`, `exit`, `battery`, `torch on`, `torch off`
+- App commands: `/help`, `/clear`, `/exit`
+- Backend commands: `battery`, `torch on|off`, `clip get`, `clip set <t>`, `volume`, `volume <l>`, `volume <stream> <l>`, `brightness <0-255>`, `vibrate [s]`, `photo front|back`, `record start|stop`, `media play <file>`, `media pause`, `media resume`, `media stop`, `listen`, `share <file>`, `open <file>`, `dialog <question>`, `wifi`, `location`
 - Termux:API integration with clear errors and timeouts (no crashes or hangs)
 
 ## Install

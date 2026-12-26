@@ -18,10 +18,21 @@ SUPPORTED_COMMANDS = (
     "say",
     "wifi",
     "location",
+    "photo",
+    "record",
+    "play",
+    "media",
+    "listen",
+    "share",
+    "open",
+    "dialog",
 )
 
 #: Commands whose trailing <text> keeps the user's original capitalisation.
 TEXT_COMMANDS = ("clip", "toast", "notify", "say")
+
+#: Commands that take a file path argument (preserving capitalisation).
+FILE_COMMANDS = ("share", "open")
 
 #: Valid audio streams for the volume command (from termux-volume -h).
 VOLUME_STREAMS = ("alarm", "music", "notification", "ring", "system", "call")
@@ -163,6 +174,71 @@ def parse_command(raw: str) -> ParsedCommand:
         if len(args) != 1 or args[0].lower() not in ("on", "off"):
             raise ParseError("Usage: torch on | torch off")
         return ParsedCommand(name="torch", args=(args[0].lower(),), raw=text)
+
+    # --- photo ---
+    if name == "photo":
+        if len(args) != 1 or args[0].lower() not in ("front", "back"):
+            raise ParseError("Usage: photo front | photo back")
+        return ParsedCommand(name="photo", args=(args[0].lower(),), raw=text)
+
+    # --- record ---
+    if name == "record":
+        if len(args) != 1 or args[0].lower() not in ("start", "stop"):
+            raise ParseError("Usage: record start | record stop")
+        return ParsedCommand(name="record", args=(args[0].lower(),), raw=text)
+
+    # --- play <file> ---
+    if name == "play":
+        if len(args) == 0:
+            raise ParseError("Usage: play <file>")
+        # Keep the entire remaining text as the file path (preserves spaces)
+        # args[0] is just the first word; the full path is the joined remaining text
+        full_path = " ".join(args)
+        # Reject file args that match media command subwords to avoid ambiguity
+        if full_path.lower().split()[0] in ("pause", "resume", "stop"):
+            raise ParseError("Usage: play <file> | media pause | media resume | media stop")
+        return ParsedCommand(name="play", args=(full_path,), raw=text)
+
+    # --- media pause/resume/stop ---
+    if name == "media":
+        if len(args) == 0:
+            raise ParseError("Usage: media pause | media resume | media stop")
+        sub = args[0].lower()
+        if sub in ("pause", "resume", "stop"):
+            if len(args) != 1:
+                raise ParseError(f"Usage: media {sub} (no file needed)")
+            return ParsedCommand(name="media", args=(sub,), raw=text)
+        raise ParseError(f"Usage: media pause | media resume | media stop")
+
+    # --- listen ---
+    if name == "listen":
+        if len(args) != 0:
+            raise ParseError("Usage: listen")
+        return ParsedCommand(name="listen", args=(), raw=text)
+
+    # --- share ---
+    if name == "share":
+        if len(args) == 0:
+            raise ParseError("Usage: share <file>")
+        # Keep the entire remaining text as the file path (preserves spaces)
+        full_path = " ".join(args)
+        return ParsedCommand(name="share", args=(full_path,), raw=text)
+
+    # --- open ---
+    if name == "open":
+        if len(args) == 0:
+            raise ParseError("Usage: open <file>")
+        # Keep the entire remaining text as the file path (preserves spaces)
+        full_path = " ".join(args)
+        return ParsedCommand(name="open", args=(full_path,), raw=text)
+
+    # --- dialog ---
+    if name == "dialog":
+        if len(args) < 1:
+            raise ParseError("Usage: dialog <question>")
+        # Preserve the user's original capitalisation and join all words
+        question = " ".join(args)
+        return ParsedCommand(name="dialog", args=(question,), raw=text)
 
     raise ParseError(
         f"Unknown command: '{parts[0]}'. Type /help to see available commands."

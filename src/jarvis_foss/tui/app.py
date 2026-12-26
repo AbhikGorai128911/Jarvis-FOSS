@@ -31,6 +31,15 @@ class JarvisApp(App[None]):
         )
         self.push_screen("main")
 
+    async def on_unmount(self) -> None:
+        """Stop any active recording before the app closes."""
+        stop_recording = getattr(self._platform, "stop_recording_on_exit", None)
+        if stop_recording is not None:
+            try:
+                await stop_recording()
+            except Exception:
+                pass
+
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for the `jarvis` console script."""
