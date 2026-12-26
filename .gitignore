@@ -1,6 +1,28 @@
-models/
-*.gguf
-memory/conversations.db
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*secrets*
+*api_key*
+*apikey*
+credentials.json
+token.json
+
+# Logs
+*.log
+logs/
+
+# Caches & temporary artifacts
+.cache/
+*.cache
 __pycache__/
-*.pyc
-session-*.md
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+*.tmp
