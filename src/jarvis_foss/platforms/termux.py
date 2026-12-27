@@ -61,6 +61,7 @@ _TERMUX_API_TOOLS = (
     "termux-open",
     "termux-dialog",
     "termux-media-player",
+    "termux-contact-list",
 )
 
 # Slow commands need longer timeouts so they don't freeze the UI.
@@ -710,6 +711,38 @@ class TermuxPlatform(Platform):
             code="failed",
             details={"kind": "pick_timeout", "path": dest},
         )
+
+    # --- contacts ---
+    async def list_contacts(self) -> dict:
+        """Read contacts from termux-contact-list (never logged or saved)."""
+        data = await self._run("termux-contact-list")
+        contacts: list[dict[str, str]] = []
+        if isinstance(data, list):
+            for entry in data:
+                if not isinstance(entry, dict):
+                    continue
+                name = entry.get("name")
+                number = entry.get("number")
+                if name is None and number is None:
+                    continue
+                contacts.append(
+                    {
+                        "name": "" if name is None else str(name),
+                        "number": "" if number is None else str(number),
+                    }
+                )
+        return {"contacts": contacts}
+
+    async def find_contacts(self, name: str) -> dict:
+        """Filter contacts case-insensitively by name substring (max 10)."""
+        data = await self.list_contacts()
+        query = name.casefold()
+        matches = [
+            contact
+            for contact in data["contacts"]
+            if query in contact["name"].casefold()
+        ]
+        return {"contacts": matches[:10]}
 
     # --- dialog ---
     async def show_dialog(self, question: str) -> dict:

@@ -284,6 +284,17 @@ REGISTRY: dict[str, IntentSpec] = {
         ),
         help_text="Pick a file into ~/jarvis-media (pick [name]).",
     ),
+    "contacts.list": IntentSpec(
+        name="contacts.list",
+        help_text="List contact names (contacts).",
+    ),
+    "contacts.find": IntentSpec(
+        name="contacts.find",
+        args=(
+            ArgSpec(name="name", type="string", required=True),
+        ),
+        help_text="Find a contact's number (contacts <name>).",
+    ),
 }
 
 #: Convenient alias used by callers/tests.

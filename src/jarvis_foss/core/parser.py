@@ -6,6 +6,7 @@ handled by the TUI and never reach this module.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from jarvis_foss.core.envelope import Request
@@ -49,6 +50,7 @@ SUPPORTED_COMMANDS = (
     "fingerprint",
     "scan",
     "pick",
+    "contacts",
 )
 
 #: Commands whose trailing <text> keeps the user's original capitalisation.
@@ -339,6 +341,358 @@ def _is_location_share(tokens: list[str]) -> bool:
     return bool(tokens) and tokens[0] in ("share", "send") and "location" in tokens
 
 
+_CONTACT_LOCATOR_SUFFIXES = (
+    ("in", "my", "contact", "list"),
+    ("in", "the", "contact", "list"),
+    ("in", "my", "phone", "contacts"),
+    ("in", "my", "contacts"),
+    ("in", "the", "contacts"),
+    ("in", "contacts"),
+    ("in", "contact", "list"),
+    ("in", "my", "contact"),
+    ("from", "my", "contacts"),
+    ("from", "contacts"),
+    ("from", "my", "phone"),
+    ("on", "my", "phone"),
+    ("on", "my", "contacts"),
+)
+
+_CONTACT_LIST_WORDS = frozenset(
+    {
+        "show",
+        "list",
+        "check",
+        "view",
+        "display",
+        "get",
+        "read",
+        "see",
+        "give",
+        "tell",
+        "open",
+        "find",
+        "search",
+        "look",
+        "up",
+        "lookup",
+        "count",
+        "my",
+        "our",
+        "your",
+        "the",
+        "all",
+        "me",
+        "us",
+        "some",
+        "any",
+        "saved",
+        "stored",
+        "contacts",
+        "contact",
+        "list",
+        "book",
+        "directory",
+        "name",
+        "names",
+        "what",
+        "are",
+        "who",
+        "is",
+        "do",
+        "i",
+        "have",
+        "how",
+        "many",
+        "which",
+        "phone",
+        "anyone",
+        "total",
+        "there",
+        "know",
+        "you",
+        "we",
+        "of",
+        "from",
+        "access",
+        "browse",
+    }
+)
+
+_CONTACT_PREFIXES = (
+    ("do", "you", "know"),
+    ("what", "is", "the"),
+    ("what", "are", "the"),
+    ("what", "is"),
+    ("what", "are"),
+    ("tell", "me"),
+    ("tell", "us"),
+    ("give", "me"),
+    ("give", "us"),
+    ("show", "me"),
+    ("show", "us"),
+    ("search", "for"),
+    ("look", "up"),
+    ("can", "i", "get"),
+    ("can", "i", "have"),
+    ("could", "i", "get"),
+    ("could", "i", "have"),
+    ("may", "i", "have"),
+    ("get", "me"),
+    ("get", "us"),
+    ("read", "me"),
+    ("read", "us"),
+    ("find", "me"),
+    ("find", "us"),
+    ("i", "want"),
+    ("you", "know"),
+    ("tell",),
+    ("give",),
+    ("show",),
+    ("get",),
+    ("find",),
+    ("check",),
+    ("search",),
+    ("lookup",),
+    ("list",),
+    ("read",),
+    ("see",),
+    ("open",),
+)
+
+_CONTACT_NUMBER_PRECEDERS = frozenset(
+    {"phone", "mobile", "cell", "telephone", "contact"}
+)
+_CONTACT_NUMBER_FILLERS = frozenset(
+    {
+        "what",
+        "is",
+        "the",
+        "my",
+        "your",
+        "our",
+        "tell",
+        "me",
+        "us",
+        "give",
+        "show",
+        "get",
+        "find",
+        "check",
+        "search",
+        "look",
+        "up",
+        "lookup",
+        "do",
+        "you",
+        "know",
+        "a",
+        "this",
+        "that",
+        "phone",
+        "contact",
+        "contacts",
+        "list",
+        "read",
+        "see",
+        "open",
+        "i",
+        "want",
+        "need",
+    }
+)
+
+_CONTACT_FIND_VERBS = frozenset(
+    {
+        "find",
+        "search",
+        "lookup",
+        "look",
+        "show",
+        "get",
+        "check",
+        "see",
+        "tell",
+        "list",
+        "give",
+    }
+)
+_CONTACT_FIND_FILLERS = frozenset(
+    {
+        "me",
+        "us",
+        "for",
+        "in",
+        "inside",
+        "my",
+        "the",
+        "a",
+        "an",
+        "contact",
+        "contacts",
+        "named",
+        "called",
+    }
+)
+
+
+def _posix_raw(aligned: Any, text: str, start: int, end: int) -> str:
+    """Return the original raw text spanned by token indices [start, end)."""
+    if start >= end:
+        return ""
+    first_raw = aligned.token_raw[start]
+    last_raw = aligned.token_raw[end - 1]
+    raw_start = aligned.raw_spans[first_raw][0]
+    raw_end = aligned.raw_spans[last_raw][1]
+    return text[raw_start:raw_end]
+
+
+def _clean_contact_name(raw: str, *, strip_possessive: bool) -> str:
+    value = _strip_outer_quote_pair(raw.strip()).strip()
+    if strip_possessive:
+        value = re.sub(r"['’](?:[sS])?$", "", value).rstrip()
+    return value
+
+
+def _contact_has_possessive(token: str) -> bool:
+    return token.endswith("'s") or token.endswith("’s") or token.endswith("'") or token.endswith("’")
+
+
+def _parse_contacts_natural(text: str, aligned: Any) -> Request | None:
+    """Match natural contacts phrases while preserving the typed name."""
+    tokens = list(aligned.tokens)
+    if not tokens:
+        return None
+
+    # Strip a trailing "in my contacts"/"from contacts" locator.
+    has_locator = False
+    for suffix in _CONTACT_LOCATOR_SUFFIXES:
+        if len(tokens) >= len(suffix) and tuple(tokens[-len(suffix):]) == suffix:
+            tokens = tokens[: -len(suffix)]
+            has_locator = True
+            break
+    if not tokens:
+        return None
+
+    # --- contacts.list natural phrasings ---
+    if has_locator and tokens and all(
+        token in _CONTACT_LIST_WORDS for token in tokens
+    ):
+        return _smart_request(
+            "contacts.list", {}, "contacts.list.smart", text
+        )
+    if (
+        ("contacts" in tokens
+         or ("contact" in tokens and len(tokens) > 1))
+        and all(token in _CONTACT_LIST_WORDS for token in tokens)
+    ):
+        return _smart_request(
+            "contacts.list", {}, "contacts.list.smart", text
+        )
+
+    def extract(start: int, end: int, *, possessive: bool = True) -> str | None:
+        raw = _posix_raw(aligned, text, start, end)
+        name = _clean_contact_name(raw, strip_possessive=possessive)
+        return name or None
+
+    # --- "what is X's number" / "X's phone number" ---
+    suffix_start: int | None = None
+    if tokens[-1] == "number":
+        suffix_start = len(tokens) - 1
+        if (
+            len(tokens) >= 2
+            and tokens[-2] in _CONTACT_NUMBER_PRECEDERS
+        ):
+            suffix_start -= 1
+    elif tokens[-1] in ("phone", "mobile", "cell", "telephone"):
+        suffix_start = len(tokens) - 1
+
+    if suffix_start is not None and suffix_start > 0:
+        prefix_end = 0
+        changed = True
+        while changed:
+            changed = False
+            for prefix in _CONTACT_PREFIXES:
+                if (
+                    tuple(tokens[prefix_end : prefix_end + len(prefix)])
+                    == prefix
+                ):
+                    prefix_end += len(prefix)
+                    changed = True
+                    break
+        name_start = prefix_end
+        if name_start < suffix_start and _contact_has_possessive(
+            tokens[suffix_start - 1]
+        ):
+            name = extract(name_start, suffix_start, possessive=True)
+            if name:
+                return _smart_request(
+                    "contacts.find",
+                    {"name": name},
+                    "contacts.find.smart.number",
+                    text,
+                )
+
+    # --- "what is the number for X" / "phone number of X" ---
+    for connector_index, token in enumerate(tokens):
+        if token not in ("for", "of"):
+            continue
+        if connector_index == 0 or connector_index + 1 >= len(tokens):
+            continue
+        before = connector_index - 1
+        number_start: int | None = None
+        if tokens[before] == "number":
+            number_start = before
+            if (
+                number_start > 0
+                and tokens[number_start - 1] in _CONTACT_NUMBER_PRECEDERS
+            ):
+                number_start -= 1
+        elif tokens[before] in ("phone", "mobile", "cell", "telephone"):
+            number_start = before
+        if number_start is None:
+            continue
+        prefix_tokens = tokens[:number_start]
+        if not all(word in _CONTACT_NUMBER_FILLERS for word in prefix_tokens):
+            continue
+        name = extract(connector_index + 1, len(tokens), possessive=True)
+        if name:
+            return _smart_request(
+                "contacts.find",
+                {"name": name},
+                "contacts.find.smart.for",
+                text,
+            )
+
+    # --- "find X in my contacts" / "search contacts for X" ---
+    index = 0
+    verb_found = False
+    if len(tokens) >= 2 and tokens[:2] == ["look", "up"] and (
+        has_locator or "contact" in tokens or "contacts" in tokens
+    ):
+        index = 2
+        verb_found = True
+    elif (
+        tokens[0] in _CONTACT_FIND_VERBS
+        and (has_locator or "contact" in tokens or "contacts" in tokens)
+    ):
+        index = 1
+        verb_found = True
+    if verb_found:
+        while index < len(tokens) and tokens[index] in _CONTACT_FIND_FILLERS:
+            index += 1
+        if index < len(tokens):
+            name = extract(index, len(tokens), possessive=True)
+            if name:
+                return _smart_request(
+                    "contacts.find",
+                    {"name": name},
+                    "contacts.find.smart.find",
+                    text,
+                )
+
+    return None
+
+
 def parse_command(raw: str) -> Request:
     """Parse raw command text into a validated Request envelope."""
     text = raw.strip()
@@ -389,6 +743,10 @@ def _parse_command(
             request = _build_smart_request(smart, text)
             if request is not None:
                 return request
+
+        contacts_request = _parse_contacts_natural(text, aligned)
+        if contacts_request is not None:
+            return contacts_request
 
         # If that doesn't match, try a single-edit typo correction.
         if allow_fuzzy:
@@ -629,6 +987,18 @@ def _exact_parse(text: str) -> Request:
             return _request(intent, {"text": text_value}, name, text)
         # clip is handled above; this branch is unreachable.
         raise ParseError("unknown_request", {"kind": "unknown_command", "command": name})
+
+    # --- contacts [name] ---
+    if name == "contacts":
+        if len(args) == 0:
+            return _request("contacts.list", {}, "contacts.list", text)
+        query = text.split(None, 1)[1].strip()
+        query = _strip_outer_quote_pair(query)
+        if not query.strip():
+            raise ParseError("missing_argument", {"kind": "contacts_usage"})
+        return _request(
+            "contacts.find", {"name": query}, "contacts.find", text
+        )
 
     # --- battery ---
     if name == "battery":

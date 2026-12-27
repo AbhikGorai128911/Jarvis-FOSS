@@ -79,6 +79,12 @@ class FakePlatform(Platform):
             "data_enabled": "false",
             "sim_state": "ready",
         }
+        self.contacts = [
+            {"name": "Fake Alice", "number": "555-0100"},
+            {"name": "Fake Bob", "number": "555-0101"},
+        ]
+        self.contacts_calls = 0
+        self.find_contacts_calls: list[str] = []
 
     async def get_battery(self) -> BatteryInfo:
         self.battery_calls += 1
@@ -199,6 +205,22 @@ class FakePlatform(Platform):
 
     async def get_network_status(self) -> dict:
         return self.network_status
+
+    # --- contacts ---
+    async def list_contacts(self) -> dict:
+        self.contacts_calls += 1
+        return {"contacts": list(self.contacts)}
+
+    async def find_contacts(self, name: str) -> dict:
+        self.find_contacts_calls.append(name)
+        self.contacts_calls += 1
+        query = name.casefold()
+        matches = [
+            contact
+            for contact in self.contacts
+            if query in str(contact.get("name", "")).casefold()
+        ]
+        return {"contacts": matches[:10]}
 
     # --- location ---
     async def get_location(self) -> str:

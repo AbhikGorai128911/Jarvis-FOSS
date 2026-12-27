@@ -457,6 +457,12 @@ class CommandRouter:
                     }
                 else:
                     data = {"cancelled": True, "text": ""}
+            elif intent == "contacts.list":
+                result = await self._platform.list_contacts()
+                data = result if isinstance(result, dict) else {"contacts": result}
+            elif intent == "contacts.find":
+                result = await self._platform.find_contacts(args["name"])
+                data = result if isinstance(result, dict) else {"contacts": result}
             else:
                 return _make_response(
                     request.id,

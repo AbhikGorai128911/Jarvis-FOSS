@@ -14,6 +14,8 @@ CONTRACTIONS = {
     "what's": "what is",
     "what’s": "what is",
     "whats": "what is",
+    "who's": "who is",
+    "who’s": "who is",
 }
 
 # Leading/filler words and phrases dropped during normalization.
@@ -30,7 +32,7 @@ POWER = {ON: True, OFF: False}
 TURN = ("turn", "switch")
 ARTICLES = ("the", "my")
 
-NEGATIONS = ("do not", "never", "don't")
+NEGATIONS = ("do not", "don't", "never", "not")
 QUERY_WORDS = ("is", "are", "am", "was", "were", "did", "do", "does", "have", "has")
 
 # Words that identify a domain for safety checks (negation/questions).
@@ -92,6 +94,7 @@ DOMAIN_WORDS = (
     "notify",
     "notification",
     "copy",
+    "clip",
     "clipboard",
     "paste",
     "ask",
@@ -135,6 +138,8 @@ DOMAIN_WORDS = (
     "documents",
     "scanner",
     "gallery",
+    "contact",
+    "contacts",
 )
 
 # Extra grammar vocabulary for the extended smart commands.

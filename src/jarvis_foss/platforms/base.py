@@ -128,3 +128,11 @@ class Platform(ABC):
     @abstractmethod
     async def pick_file(self, name: str | None = None) -> dict:
         """Let the user pick a file and save it in the media folder."""
+
+    @abstractmethod
+    async def list_contacts(self) -> dict:
+        """Return contacts with names and numbers (never logged/saved)."""
+
+    @abstractmethod
+    async def find_contacts(self, name: str) -> dict:
+        """Return contacts whose name contains ``name`` (max 10)."""

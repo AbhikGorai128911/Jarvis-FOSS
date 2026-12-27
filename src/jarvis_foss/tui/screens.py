@@ -56,6 +56,8 @@ HELP_TEXT = (
     "  sensors       List sensors\n"
     "  network       Mobile network status\n"
     "  location      Get device location\n"
+    "  contacts      List contact names\n"
+    "  contacts <name>  Find contact number\n"
     "\n"
     "Examples of natural phrases:\n"
     "  what's my battery\n"

@@ -73,6 +73,10 @@ _COMMAND_WORDS = (
     "import",
     "register",
     "refresh",
+    "contact",
+    "contacts",
+    "number",
+    "numbers",
 )
 
 _COMMON_WORDS = (

@@ -122,6 +122,8 @@ def format_parse_error(exc: Any) -> str:
         return "Usage: scan <file>"
     if kind == "pick_usage":
         return "Usage: pick [name]"
+    if kind == "contacts_usage":
+        return "Usage: contacts [name]"
     if kind == "pick_invalid_name":
         return (
             f"Invalid pick name '{ctx.get('name', '')}': "
@@ -467,6 +469,38 @@ def _render_sensors(data: Any) -> str:
     return "\n".join(f"- {sensor}" for sensor in sensors)
 
 
+def _contact_entries(data: Any) -> list[tuple[str, str]]:
+    contacts = data.get("contacts", []) if isinstance(data, dict) else data
+    if not isinstance(contacts, (list, tuple)):
+        return []
+    entries: list[tuple[str, str]] = []
+    for entry in contacts:
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("name", "")
+        number = entry.get("number", "")
+        entries.append(
+            ("" if name is None else str(name), "" if number is None else str(number))
+        )
+    return entries
+
+
+def _render_contacts_list(data: Any) -> str:
+    contacts = _contact_entries(data)
+    if not contacts:
+        return "No contacts found."
+    lines = [f"Contacts ({len(contacts)}):"]
+    lines.extend(name for name, _number in contacts)
+    return "\n".join(lines)
+
+
+def _render_contacts_find(data: Any) -> str:
+    contacts = _contact_entries(data)
+    if not contacts:
+        return "No contacts found."
+    return "\n".join(f"{name}: {number}" for name, number in contacts)
+
+
 def _render_network(data: Any) -> str:
     info = _as_dict(data)
     if not info or all(value is None for value in info.values()):
@@ -675,6 +709,12 @@ def render_response(response: Response) -> str:
 
     if intent == "file.open":
         return "File opened."
+
+    if intent == "contacts.list":
+        return _render_contacts_list(data)
+
+    if intent == "contacts.find":
+        return _render_contacts_find(data)
 
     if intent == "dialog.ask":
         if isinstance(data, dict):
