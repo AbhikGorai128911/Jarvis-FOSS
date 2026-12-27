@@ -75,8 +75,8 @@ def _validate_source(source: Any) -> None:
         raise EnvelopeValidationError("source.text must be a string")
     if not isinstance(source.get("rule"), str):
         raise EnvelopeValidationError("source.rule must be a string")
-    if source.get("match") != "exact":
-        raise EnvelopeValidationError("source.match must be 'exact'")
+    if source.get("match") not in ("exact", "smart"):
+        raise EnvelopeValidationError("source.match must be 'exact' or 'smart'")
 
 
 @dataclass

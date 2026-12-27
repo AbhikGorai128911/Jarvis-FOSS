@@ -97,6 +97,10 @@ def format_parse_error(exc: Any) -> str:
         return "Usage: open <file>"
     if kind == "dialog_usage":
         return "Usage: dialog <question>"
+    if kind == "noop":
+        return "Okay, doing nothing."
+    if kind == "query_torch":
+        return "I can't check the torch state."
     return str(getattr(exc, "details", None) or getattr(exc, "raw_message", "") or exc)
 
 

@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import Any
 
 from jarvis_foss.core.envelope import Request
+from jarvis_foss.core.nlu.normalize import normalize
+from jarvis_foss.core.nlu.match import parse_smart
 
 SUPPORTED_COMMANDS = (
     "battery",
@@ -85,6 +87,30 @@ def parse_command(raw: str) -> Request:
     if not text:
         raise ParseError("missing_argument", {"kind": "empty"})
 
+    # FLOW: exact parser first, unchanged.
+    try:
+        return _exact_parse(text)
+    except ParseError as original_error:
+        # Only if it raises ParseError, try the smart parser.
+        tokens = normalize(text)
+        smart = parse_smart(tokens)
+        if smart:
+            if smart["intent"] == "noop":
+                raise ParseError("noop", {"kind": "noop"})
+            if smart["intent"] == "query_torch":
+                raise ParseError("query_torch", {"kind": "query_torch"})
+            
+            return Request(
+                intent=smart["intent"],
+                args=smart["args"],
+                source={"text": text, "rule": "torch.smart", "match": "smart"},
+            )
+        
+        # If that doesn't match, raise the ORIGINAL error.
+        raise original_error
+
+
+def _exact_parse(text: str) -> Request:
     parts = text.split()
     name = parts[0].lower()
     args = tuple(parts[1:])
