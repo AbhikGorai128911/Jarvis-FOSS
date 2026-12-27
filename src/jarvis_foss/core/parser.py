@@ -24,6 +24,10 @@ SUPPORTED_COMMANDS = (
     "notify",
     "say",
     "wifi",
+    "camera",
+    "audio",
+    "sensors",
+    "network",
     "location",
     "photo",
     "record",
@@ -141,6 +145,11 @@ def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
 
     if intent in (
         "wifi.get",
+        "wifi.scan",
+        "camera.info",
+        "audio.info",
+        "sensor.list",
+        "network.status",
         "location.get",
         "record.start",
         "record.stop",
@@ -245,6 +254,14 @@ def _parse_command(
     try:
         exact = _exact_parse(text)
     except ParseError as original_error:
+        # Bare "camera" / "audio" are usage errors; they need their info
+        # subcommand rather than matching the smart noun-only pattern.
+        if (
+            original_error.context.get("kind")
+            in ("camera_usage", "audio_usage")
+            and tokens in (["camera"], ["audio"])
+        ):
+            raise original_error
         # Only if it raises ParseError, try the smart parser.
         if original_error.context.get("kind") != "play_reserved":
             smart_payload = parse_smart_payload(aligned, text)
@@ -415,14 +432,51 @@ def _exact_parse(text: str) -> Request:
         )
 
     # --- no-argument commands ---
-    if name in ("wifi", "location"):
+    if name == "wifi":
+        if args and args[0].lower() == "scan":
+            if len(args) != 1:
+                raise ParseError(
+                    "invalid_argument",
+                    {"kind": "wifi_scan_usage"},
+                )
+            return _request("wifi.scan", {}, "wifi.scan", text)
         if len(args) != 0:
             raise ParseError(
                 "invalid_argument",
-                {"kind": "usage_command", "command": name},
+                {"kind": "usage_command", "command": "wifi"},
             )
-        intent = "wifi.get" if name == "wifi" else "location.get"
+        return _request("wifi.get", {}, "wifi.get", text)
+
+    if name == "location":
+        if len(args) != 0:
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "usage_command", "command": "location"},
+            )
+        return _request("location.get", {}, "location.get", text)
+
+    if name in ("camera", "audio"):
+        if len(args) != 1 or args[0].lower() != "info":
+            code = "missing_argument" if len(args) == 0 else "invalid_argument"
+            raise ParseError(code, {"kind": f"{name}_usage"})
+        intent = f"{name}.info"
         return _request(intent, {}, intent, text)
+
+    if name == "sensors":
+        if len(args) != 0:
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "sensor_usage"},
+            )
+        return _request("sensor.list", {}, "sensor.list", text)
+
+    if name == "network":
+        if len(args) != 0:
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "network_usage"},
+            )
+        return _request("network.status", {}, "network.status", text)
 
     # --- vibrate [seconds] ---
     if name == "vibrate":

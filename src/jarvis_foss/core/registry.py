@@ -168,6 +168,26 @@ REGISTRY: dict[str, IntentSpec] = {
         name="wifi.get",
         help_text="Show Wi-Fi connection info.",
     ),
+    "wifi.scan": IntentSpec(
+        name="wifi.scan",
+        help_text="Scan nearby Wi-Fi networks (wifi scan).",
+    ),
+    "camera.info": IntentSpec(
+        name="camera.info",
+        help_text="Show camera info (camera info).",
+    ),
+    "audio.info": IntentSpec(
+        name="audio.info",
+        help_text="Show audio info (audio info).",
+    ),
+    "sensor.list": IntentSpec(
+        name="sensor.list",
+        help_text="List device sensors (sensors).",
+    ),
+    "network.status": IntentSpec(
+        name="network.status",
+        help_text="Show mobile network status (network).",
+    ),
     "location.get": IntentSpec(
         name="location.get",
         help_text="Get device location.",

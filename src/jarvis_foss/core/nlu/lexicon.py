@@ -45,6 +45,14 @@ DOMAIN_WORDS = (
     "wi-fi",
     "wireless",
     "network",
+    "networks",
+    "mobile",
+    "cellular",
+    "carrier",
+    "sim",
+    "sensor",
+    "sensors",
+    "sound",
     "location",
     "gps",
     "where",
@@ -55,6 +63,7 @@ DOMAIN_WORDS = (
     "photograph",
     "selfie",
     "camera",
+    "cameras",
     "record",
     "recording",
     "audio",
@@ -147,6 +156,78 @@ MEDIA_OBJECTS = (
 
 LISTEN_TARGETS = ("me", "my voice", "my command", "what i say", "my request")
 LISTEN_TAIL_WORDS = ("now", "up", "carefully", "closely")
+
+CAMERA_INFO_VERBS = ("show", "check", "get", "display", "list", "view", "see", "find", "tell", "give")
+CAMERA_INFO_NOUNS = ("camera", "cameras")
+CAMERA_INFO_STATUS_WORDS = (
+    "info",
+    "information",
+    "details",
+    "specification",
+    "specifications",
+    "specs",
+    "resolution",
+    "resolutions",
+    "status",
+    "list",
+    "capabilities",
+)
+
+AUDIO_INFO_VERBS = ("show", "check", "get", "display", "view", "list", "tell", "give", "see")
+AUDIO_INFO_NOUNS = ("audio", "sound", "speaker", "speakers")
+AUDIO_INFO_STATUS_WORDS = (
+    "info",
+    "information",
+    "details",
+    "status",
+    "configuration",
+    "config",
+    "state",
+    "devices",
+    "device",
+    "profile",
+    "settings",
+)
+
+SENSOR_VERBS = ("list", "show", "check", "get", "display", "view", "find", "detect", "tell", "give", "see")
+SENSOR_NOUNS = ("sensor", "sensors")
+SENSOR_STATUS_WORDS = (
+    "list",
+    "info",
+    "information",
+    "details",
+    "status",
+    "available",
+)
+
+NETWORK_VERBS = ("show", "check", "get", "display", "view", "tell", "give", "see")
+NETWORK_NOUNS = (
+    "network",
+    "mobile network",
+    "cellular network",
+    "cell network",
+    "phone network",
+    "mobile data",
+    "sim card",
+    "sim",
+    "cellular",
+    "mobile",
+    "carrier",
+    "operator",
+)
+NETWORK_STATUS_WORDS = (
+    "status",
+    "info",
+    "information",
+    "details",
+    "state",
+    "type",
+    "name",
+    "operator",
+    "carrier",
+    "data",
+    "connection",
+)
 
 # Domain words used to classify non-executing state questions.
 QUERY_DOMAIN_WORDS = {
@@ -434,6 +515,235 @@ PATTERNS = (
             {"kind": "optional", "words": FOR_WORDS},
             {"kind": "value", "name": "value", "forms": NUMBER_FORMS},
             {"kind": "optional", "words": VIBRATE_UNITS},
+        ),
+    },
+    # --- network.status (mobile/cellular) ---
+    {
+        "rule": "network.smart.info",
+        "intent": "network.status",
+        "elements": (
+            {"kind": "optional", "words": NETWORK_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("about",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current",)},
+            {"kind": "synonym", "phrases": NETWORK_NOUNS},
+            {"kind": "optional", "words": NETWORK_STATUS_WORDS},
+        ),
+    },
+    {
+        "rule": "network.smart.what_am_i_on",
+        "intent": "network.status",
+        "elements": (
+            {"kind": "synonym", "phrases": ("what", "which")},
+            {"kind": "optional", "words": ("mobile", "cellular", "cell", "phone")},
+            {"kind": "synonym", "phrases": ("network", "carrier", "operator", "sim")},
+            {"kind": "literal", "word": "am"},
+            {"kind": "literal", "word": "i"},
+            {"kind": "literal", "word": "on"},
+        ),
+    },
+    {
+        "rule": "network.smart.have",
+        "intent": "network.status",
+        "elements": (
+            {"kind": "synonym", "phrases": ("what", "which")},
+            {"kind": "optional", "words": ("are", "is")},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("mobile", "cellular", "cell", "phone")},
+            {"kind": "synonym", "phrases": NETWORK_NOUNS},
+            {"kind": "optional", "words": ("are", "do", "does")},
+            {"kind": "optional", "words": ("there", "i", "we", "you")},
+            {"kind": "optional", "words": ("have", "got", "available", "supported")},
+            {"kind": "optional", "words": NETWORK_STATUS_WORDS},
+        ),
+    },
+    # --- camera.info ---
+    {
+        "rule": "camera.smart.info",
+        "intent": "camera.info",
+        "elements": (
+            {"kind": "optional", "words": CAMERA_INFO_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("about",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("front", "back", "available", "current")},
+            {"kind": "synonym", "phrases": CAMERA_INFO_NOUNS},
+            {"kind": "optional", "words": CAMERA_INFO_STATUS_WORDS},
+        ),
+    },
+    {
+        "rule": "camera.smart.have",
+        "intent": "camera.info",
+        "elements": (
+            {"kind": "synonym", "phrases": ("what", "which")},
+            {"kind": "optional", "words": ("are", "is")},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("front", "back", "available", "current")},
+            {"kind": "synonym", "phrases": CAMERA_INFO_NOUNS},
+            {"kind": "optional", "words": ("are", "do", "does")},
+            {"kind": "optional", "words": ("there", "i", "we", "you")},
+            {"kind": "optional", "words": ("have", "got", "available", "supported")},
+            {"kind": "optional", "words": CAMERA_INFO_STATUS_WORDS},
+        ),
+    },
+    {
+        "rule": "camera.smart.count",
+        "intent": "camera.info",
+        "elements": (
+            {"kind": "literal", "word": "how"},
+            {"kind": "literal", "word": "many"},
+            {"kind": "synonym", "phrases": CAMERA_INFO_NOUNS},
+            {"kind": "optional", "words": ("are", "do")},
+            {"kind": "optional", "words": ("there", "i", "we")},
+            {"kind": "optional", "words": ("have", "connected", "on")},
+            {"kind": "optional", "words": ("this", "the")},
+            {"kind": "optional", "words": ("phone", "device")},
+        ),
+    },
+    # --- audio.info ---
+    {
+        "rule": "audio.smart.info",
+        "intent": "audio.info",
+        "elements": (
+            {"kind": "optional", "words": AUDIO_INFO_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("about",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current",)},
+            {"kind": "synonym", "phrases": AUDIO_INFO_NOUNS},
+            {"kind": "optional", "words": ("output",)},
+            {"kind": "optional", "words": AUDIO_INFO_STATUS_WORDS},
+        ),
+    },
+    {
+        "rule": "audio.smart.have",
+        "intent": "audio.info",
+        "elements": (
+            {"kind": "synonym", "phrases": ("what", "which")},
+            {"kind": "optional", "words": ("are", "is")},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current",)},
+            {"kind": "synonym", "phrases": AUDIO_INFO_NOUNS},
+            {"kind": "optional", "words": ("output",)},
+            {"kind": "optional", "words": ("device", "devices", "configuration", "config")},
+            {"kind": "optional", "words": ("are", "do", "does")},
+            {"kind": "optional", "words": ("there", "i", "we", "you")},
+            {"kind": "optional", "words": ("have", "got", "available", "supported")},
+        ),
+    },
+    # --- sensor.list ---
+    {
+        "rule": "sensor.smart.list",
+        "intent": "sensor.list",
+        "elements": (
+            {"kind": "optional", "words": SENSOR_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("about",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("available", "all", "current")},
+            {"kind": "synonym", "phrases": SENSOR_NOUNS},
+            {"kind": "optional", "words": SENSOR_STATUS_WORDS},
+        ),
+    },
+    {
+        "rule": "sensor.smart.have",
+        "intent": "sensor.list",
+        "elements": (
+            {"kind": "synonym", "phrases": ("what", "which")},
+            {"kind": "optional", "words": ("are", "is")},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("available", "all", "current")},
+            {"kind": "synonym", "phrases": SENSOR_NOUNS},
+            {"kind": "optional", "words": ("are", "do", "does")},
+            {"kind": "optional", "words": ("there", "i", "we", "you")},
+            {"kind": "optional", "words": ("have", "got", "available", "supported")},
+        ),
+    },
+    # --- wifi.scan ---
+    {
+        "rule": "wifi.smart.scan",
+        "intent": "wifi.scan",
+        "elements": (
+            {"kind": "synonym", "phrases": ("scan", "search", "find", "detect", "list")},
+            {"kind": "optional", "words": ("for",)},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("nearby", "available", "all", "local", "current")},
+            {"kind": "synonym", "phrases": ("wifi", "wi-fi", "wireless", "networks", "network")},
+            {"kind": "optional", "words": ("networks", "network", "scan", "list", "nearby", "available", "around", "here")},
+        ),
+    },
+    {
+        "rule": "wifi.smart.scan_show",
+        "intent": "wifi.scan",
+        "elements": (
+            {"kind": "synonym", "phrases": ("show", "check", "display", "view", "get")},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": ("nearby", "available", "local", "all")},
+            {"kind": "optional", "words": ("wifi", "wi-fi", "wireless")},
+            {"kind": "optional", "words": ("networks", "network")},
+            {"kind": "optional", "words": ("around", "here", "nearby", "available")},
+        ),
+    },
+    {
+        "rule": "wifi.smart.scan_networks",
+        "intent": "wifi.scan",
+        "elements": (
+            {"kind": "optional", "words": ("show", "check", "display", "view", "get", "list", "scan", "find", "search")},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current", "nearby", "available", "local", "near")},
+            {"kind": "synonym", "phrases": ("wifi", "wi-fi", "wireless")},
+            {"kind": "synonym", "phrases": ("networks", "network")},
+            {"kind": "optional", "words": ("near", "around", "close", "nearby", "available")},
+            {"kind": "optional", "words": ("me", "here", "us")},
+        ),
+    },
+    {
+        "rule": "wifi.smart.scan_what",
+        "intent": "wifi.scan",
+        "elements": (
+            {"kind": "synonym", "phrases": ("what", "which")},
+            {"kind": "optional", "words": ("are", "is")},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("nearby", "available", "local", "near")},
+            {"kind": "optional", "words": ("wifi", "wi-fi", "wireless")},
+            {"kind": "synonym", "phrases": ("networks", "network")},
+            {"kind": "optional", "words": ("are", "is", "do", "does")},
+            {"kind": "optional", "words": ("nearby", "available", "around", "here")},
+            {"kind": "optional", "words": ("near", "around", "close")},
+            {"kind": "optional", "words": ("me", "here", "us")},
+        ),
+    },
+    {
+        "rule": "wifi.smart.scan_available",
+        "intent": "wifi.scan",
+        "elements": (
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": ("available", "nearby", "near", "local")},
+            {"kind": "optional", "words": ("wifi", "wi-fi", "wireless")},
+            {"kind": "synonym", "phrases": ("networks", "network")},
+        ),
+    },
+    {
+        "rule": "wifi.smart.scan_nearby_wifi",
+        "intent": "wifi.scan",
+        "elements": (
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": ("available", "nearby", "near", "local")},
+            {"kind": "synonym", "phrases": ("wifi", "wi-fi", "wireless")},
+        ),
+    },
+    {
+        "rule": "wifi.smart.scan_after",
+        "intent": "wifi.scan",
+        "elements": (
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current", "available")},
+            {"kind": "synonym", "phrases": ("wifi", "wi-fi", "wireless", "network", "networks")},
+            {"kind": "literal", "word": "scan"},
         ),
     },
     # --- wifi.get ---

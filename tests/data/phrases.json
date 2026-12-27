@@ -3573,5 +3573,611 @@
         "3000"
       ]
     ]
+  },
+  {
+    "text": "show camera info",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "camera details",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "check cameras",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "list cameras",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "what cameras do i have",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "how many cameras",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "camera resolution",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "tell me about my cameras",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "show my camera info",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "display cameras",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "camera specifications",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "what camera do i have",
+    "intent": "camera.info",
+    "argv": [
+      [
+        "termux-camera-info"
+      ]
+    ]
+  },
+  {
+    "text": "show audio info",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "audio details",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "check audio",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "audio status",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "sound info",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "show audio status",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "tell me about audio",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "audio output info",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "what audio devices do i have",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "display audio information",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "audio configuration",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "check sound output",
+    "intent": "audio.info",
+    "argv": [
+      [
+        "termux-audio-info"
+      ]
+    ]
+  },
+  {
+    "text": "scan wifi",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "scan for wifi",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "scan wifi networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "scan for wifi networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "show nearby wifi",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "show nearby wifi networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "list available wifi",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "list wifi networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "find wifi networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "find nearby networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "check nearby wifi",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "what wifi networks are nearby",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "search for wifi networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "available wifi networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "display nearby networks",
+    "intent": "wifi.scan",
+    "argv": [
+      [
+        "termux-wifi-scaninfo"
+      ]
+    ]
+  },
+  {
+    "text": "sensor list",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "list sensors",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "show sensors",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "check sensors",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "what sensors do i have",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "available sensors",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "show sensor info",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "sensor info",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "detect sensors",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "display sensors",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "list available sensors",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "tell me about sensors",
+    "intent": "sensor.list",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ]
+    ]
+  },
+  {
+    "text": "network status",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "mobile network status",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "show network status",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "network info",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "check network",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "cellular status",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "sim status",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "carrier info",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "network operator",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "mobile data status",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "what network am i on",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "phone network details",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "tell me my carrier",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "sim state",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
+  },
+  {
+    "text": "check my network operator",
+    "intent": "network.status",
+    "argv": [
+      [
+        "termux-telephony-deviceinfo"
+      ]
+    ]
   }
 ]

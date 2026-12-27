@@ -37,8 +37,13 @@ _TERMUX_API_TOOLS = (
     "termux-notification",
     "termux-tts-speak",
     "termux-wifi-connectioninfo",
+    "termux-wifi-scaninfo",
     "termux-location",
     "termux-camera-photo",
+    "termux-camera-info",
+    "termux-audio-info",
+    "termux-sensor",
+    "termux-telephony-deviceinfo",
     "termux-microphone-record",
     "termux-speech-to-text",
     "termux-share",
@@ -229,6 +234,123 @@ class TermuxPlatform(Platform):
             "ssid": data.get("ssid", "unknown"),
             "rssi": data.get("rssi", "unknown"),
             "frequency_mhz": data.get("frequency_mhz", "unknown"),
+        }
+
+    # --- camera info ---
+    async def get_camera_info(self) -> dict:
+        data = await self._run("termux-camera-info")
+        cameras: list[dict[str, Any]] = []
+        if isinstance(data, list):
+            for entry in data:
+                if not isinstance(entry, dict):
+                    continue
+                largest_width: int | None = None
+                largest_height: int | None = None
+                largest_area = -1
+                sizes = entry.get("jpeg_output_sizes")
+                if isinstance(sizes, list):
+                    for size in sizes:
+                        if not isinstance(size, dict):
+                            continue
+                        try:
+                            width = int(size.get("width"))
+                            height = int(size.get("height"))
+                        except (TypeError, ValueError):
+                            continue
+                        area = width * height
+                        if width > 0 and height > 0 and area > largest_area:
+                            largest_area = area
+                            largest_width = width
+                            largest_height = height
+                cameras.append(
+                    {
+                        "id": str(entry.get("id", "?")),
+                        "facing": str(entry.get("facing", "unknown")),
+                        "width": largest_width,
+                        "height": largest_height,
+                    }
+                )
+        return {"cameras": cameras}
+
+    # --- audio info ---
+    async def get_audio_info(self) -> dict:
+        data = await self._run("termux-audio-info")
+        if isinstance(data, dict):
+            return dict(data)
+        return {}
+
+    # --- wifi scan ---
+    async def scan_wifi(self) -> dict:
+        data = await self._run("termux-wifi-scaninfo")
+        networks: list[dict[str, Any]] = []
+        if isinstance(data, list):
+            for entry in data:
+                if not isinstance(entry, dict):
+                    continue
+                raw_ssid = entry.get("ssid")
+                ssid = str(raw_ssid).strip() if raw_ssid is not None else ""
+                if not ssid or ssid.lower() == "<unknown ssid>":
+                    ssid = "(hidden)"
+                rssi = entry.get("rssi")
+                try:
+                    signal: int | None = int(rssi)
+                except (TypeError, ValueError):
+                    signal = None
+                capabilities = str(
+                    entry.get("capabilities", "") or ""
+                ).upper()
+                secured = any(
+                    marker in capabilities
+                    for marker in (
+                        "WPA",
+                        "WEP",
+                        "SAE",
+                        "PSK",
+                        "EAP",
+                        "OWE",
+                    )
+                )
+                # BSSID is deliberately never read or returned.
+                networks.append(
+                    {
+                        "ssid": ssid,
+                        "signal": signal,
+                        "secured": secured,
+                    }
+                )
+        networks.sort(
+            key=lambda item: (
+                item["signal"] if item["signal"] is not None else -999
+            ),
+            reverse=True,
+        )
+        return {"networks": networks[:10]}
+
+    # --- sensors ---
+    async def list_sensors(self) -> dict:
+        data = await self._run("termux-sensor", "-l")
+        sensors: list[str] = []
+        if isinstance(data, dict):
+            raw_sensors = data.get("sensors", [])
+            if isinstance(raw_sensors, list):
+                sensors = [str(item) for item in raw_sensors]
+        elif isinstance(data, list):
+            sensors = [str(item) for item in data]
+        return {"sensors": sensors}
+
+    # --- network / telephony ---
+    async def get_network_status(self) -> dict:
+        data = await self._run("termux-telephony-deviceinfo")
+        if not isinstance(data, dict):
+            data = {}
+        # Strict allowlist: identifiers (IMEI, ICCID, subscriber ID, etc.)
+        # are dropped here and can never reach a Response or /debug.
+        return {
+            "network_operator_name": data.get("network_operator_name"),
+            "network_type": data.get("network_type"),
+            "network_roaming": data.get("network_roaming"),
+            "data_enabled": data.get("data_enabled"),
+            "sim_state": data.get("sim_state"),
         }
 
     # --- location (slow) ---

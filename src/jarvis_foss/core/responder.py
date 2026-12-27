@@ -56,6 +56,16 @@ def format_parse_error(exc: Any) -> str:
             f"Unknown command: '{ctx.get('command', '')}'. "
             "Type /help to see available commands."
         )
+    if kind == "camera_usage":
+        return "Usage: camera info"
+    if kind == "audio_usage":
+        return "Usage: audio info"
+    if kind == "wifi_scan_usage":
+        return "Usage: wifi scan"
+    if kind == "sensor_usage":
+        return "Usage: sensors"
+    if kind == "network_usage":
+        return "Usage: network"
     if kind == "clip_usage":
         return "Usage: clip get | clip set <text>"
     if kind == "clip_get_usage":
@@ -308,6 +318,155 @@ def _battery_detail(data: Any) -> str:
     return " | ".join(parts)
 
 
+_AUDIO_LABELS = {
+    "PROPERTY_OUTPUT_SAMPLE_RATE": "Sample rate",
+    "PROPERTY_OUTPUT_FRAMES_PER_BUFFER": "Frames/buffer",
+    "PROPERTY_OUTPUT_SUPPORTED_AUDIO_FORMATS": "Audio formats",
+    "BLUETOOTH_A2DP_IS_ON": "Bluetooth A2DP",
+    "BLUETOOTH_SCO_IS_ON": "Bluetooth SCO",
+    "WIREDHEADSET_IS_CONNECTED": "Wired headset",
+    "SPEAKERPHONE_IS_ON": "Speakerphone",
+}
+
+
+def _yes_no(value: Any) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, (int, float)):
+        return "yes" if value else "no"
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in ("true", "1", "yes", "on", "enabled"):
+            return "yes"
+        if lowered in ("false", "0", "no", "off", "disabled"):
+            return "no"
+    if value is None:
+        return "unknown"
+    return str(value)
+
+
+def _value_text(value: Any) -> str:
+    if isinstance(value, bool):
+        return _yes_no(value)
+    if value is None:
+        return "unknown"
+    return str(value)
+
+
+def _fit_line(text: str, width: int = 40) -> str:
+    """Keep new compact outputs readable at 40 columns."""
+    if len(text) <= width:
+        return text
+    return text[: width - 3] + "..."
+
+
+def _render_cameras(data: Any) -> str:
+    cameras = data.get("cameras", []) if isinstance(data, dict) else data
+    if not isinstance(cameras, (list, tuple)) or not cameras:
+        return "No cameras found."
+    lines = []
+    for entry in cameras:
+        if not isinstance(entry, dict):
+            continue
+        cam_id = entry.get("id", "?")
+        facing = entry.get("facing", "unknown")
+        width = entry.get("width")
+        height = entry.get("height")
+        if width is not None and height is not None:
+            line = f"Camera {cam_id}: {facing}, {width}x{height}"
+        else:
+            line = f"Camera {cam_id}: {facing}"
+        lines.append(_fit_line(line))
+    return "\n".join(lines) if lines else "No cameras found."
+
+
+def _render_audio(data: Any) -> str:
+    if not isinstance(data, dict) or not data:
+        return "No audio info."
+    lines = []
+    for key, value in data.items():
+        label = _AUDIO_LABELS.get(
+            str(key), str(key).replace("_", " ").strip().capitalize()
+        )
+        lines.append(_fit_line(f"{label}: {_value_text(value)}"))
+    return "\n".join(lines)
+
+
+def _render_wifi_scan(data: Any) -> str:
+    networks = data.get("networks", []) if isinstance(data, dict) else data
+    if not isinstance(networks, (list, tuple)):
+        networks = []
+    cleaned = []
+    for entry in networks:
+        if not isinstance(entry, dict):
+            continue
+        raw_ssid = entry.get("ssid")
+        ssid = str(raw_ssid).strip() if raw_ssid is not None else ""
+        if not ssid or ssid.lower() == "<unknown ssid>":
+            ssid = "(hidden)"
+        raw_signal = entry.get("signal", entry.get("rssi"))
+        try:
+            signal = int(raw_signal)
+        except (TypeError, ValueError):
+            signal = None
+        secured = bool(entry.get("secured", False))
+        cleaned.append(
+            {
+                "ssid": ssid,
+                "signal": signal,
+                "secured": secured,
+            }
+        )
+    cleaned.sort(
+        key=lambda item: (
+            item["signal"] if item["signal"] is not None else -999
+        ),
+        reverse=True,
+    )
+    if not cleaned:
+        return "No Wi-Fi networks found."
+    lines = []
+    for network in cleaned[:10]:
+        signal_text = (
+            f"{network['signal']} dBm"
+            if network["signal"] is not None
+            else "? dBm"
+        )
+        security = "secured" if network["secured"] else "open"
+        lines.append(
+            _fit_line(f"{network['ssid']}: {signal_text} {security}")
+        )
+    return "\n".join(lines)
+
+
+def _render_sensors(data: Any) -> str:
+    sensors = data.get("sensors", []) if isinstance(data, dict) else data
+    if not isinstance(sensors, (list, tuple)) or not sensors:
+        return "No sensors found."
+    return "\n".join(_fit_line(f"- {sensor}") for sensor in sensors)
+
+
+def _render_network(data: Any) -> str:
+    info = _as_dict(data)
+    if not info or all(value is None for value in info.values()):
+        return "No network info."
+    operator = info.get("network_operator_name")
+    network_type = info.get("network_type")
+    roaming = _yes_no(info.get("network_roaming"))
+    data_enabled = _yes_no(info.get("data_enabled"))
+    sim_state = info.get("sim_state")
+    return "\n".join(
+        _fit_line(line)
+        for line in (
+            f"Operator: {_value_text(operator)}",
+            f"Network type: {_value_text(network_type)}",
+            f"Roaming: {roaming}",
+            f"Data enabled: {data_enabled}",
+            f"SIM state: {_value_text(sim_state)}",
+        )
+    )
+
+
 def render_response(response: Response) -> str:
     """Render a Response to the exact text shown to the user."""
     if not response.ok:
@@ -400,6 +559,21 @@ def render_response(response: Response) -> str:
         rssi = info.get("rssi", "unknown")
         freq = info.get("frequency_mhz", "unknown")
         return f"Wi-Fi: {ssid}  signal {rssi} dBm  {freq} MHz"
+
+    if intent == "camera.info":
+        return _render_cameras(data)
+
+    if intent == "audio.info":
+        return _render_audio(data)
+
+    if intent == "wifi.scan":
+        return _render_wifi_scan(data)
+
+    if intent == "sensor.list":
+        return _render_sensors(data)
+
+    if intent == "network.status":
+        return _render_network(data)
 
     if intent == "location.get":
         if isinstance(data, str):

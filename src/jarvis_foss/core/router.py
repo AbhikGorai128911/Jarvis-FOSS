@@ -373,6 +373,16 @@ class CommandRouter:
                 data = result if isinstance(result, dict) else {"text": result}
             elif intent == "wifi.get":
                 data = await self._platform.get_wifi()
+            elif intent == "wifi.scan":
+                data = await self._platform.scan_wifi()
+            elif intent == "camera.info":
+                data = await self._platform.get_camera_info()
+            elif intent == "audio.info":
+                data = await self._platform.get_audio_info()
+            elif intent == "sensor.list":
+                data = await self._platform.list_sensors()
+            elif intent == "network.status":
+                data = await self._platform.get_network_status()
             elif intent == "location.get":
                 data = await self._platform.get_location()
             elif intent == "photo.take":

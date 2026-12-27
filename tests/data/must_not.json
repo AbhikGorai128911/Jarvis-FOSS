@@ -414,5 +414,65 @@
   {
     "text": "do not change the brightnes",
     "reason": "negation"
+  },
+  {
+    "text": "don't check camera info",
+    "reason": "negation"
+  },
+  {
+    "text": "do not show cameras",
+    "reason": "negation"
+  },
+  {
+    "text": "never list cameras",
+    "reason": "negation"
+  },
+  {
+    "text": "don't check audio info",
+    "reason": "negation"
+  },
+  {
+    "text": "never show audio status",
+    "reason": "negation"
+  },
+  {
+    "text": "do not display sound info",
+    "reason": "negation"
+  },
+  {
+    "text": "don't scan wifi",
+    "reason": "negation"
+  },
+  {
+    "text": "never show nearby wifi",
+    "reason": "negation"
+  },
+  {
+    "text": "do not scan for wifi networks",
+    "reason": "negation"
+  },
+  {
+    "text": "don't check sensors",
+    "reason": "negation"
+  },
+  {
+    "text": "never list sensors",
+    "reason": "negation"
+  },
+  {
+    "text": "do not show sensor info",
+    "reason": "negation"
+  },
+  {
+    "text": "don't check network",
+    "reason": "negation"
+  },
+  {
+    "text": "never show network status",
+    "reason": "negation"
+  },
+  {
+    "text": "do not check sim status",
+    "reason": "negation"
   }
 ]

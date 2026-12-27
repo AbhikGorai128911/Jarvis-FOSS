@@ -88,3 +88,23 @@ class Platform(ABC):
     @abstractmethod
     async def get_location(self) -> dict:
         """Return structured device location data."""
+
+    @abstractmethod
+    async def get_camera_info(self) -> dict:
+        """Return available cameras and their largest JPEG sizes."""
+
+    @abstractmethod
+    async def get_audio_info(self) -> dict:
+        """Return audio output configuration info."""
+
+    @abstractmethod
+    async def scan_wifi(self) -> dict:
+        """Return nearby Wi-Fi networks, strongest first (no BSSID)."""
+
+    @abstractmethod
+    async def list_sensors(self) -> dict:
+        """Return the list of device sensors."""
+
+    @abstractmethod
+    async def get_network_status(self) -> dict:
+        """Return allowlisted mobile network status fields only."""

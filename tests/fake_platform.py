@@ -46,6 +46,34 @@ class FakePlatform(Platform):
         self.toast_texts: list[str] = []
         self.notify_texts: list[str] = []
         self.speak_texts: list[str] = []
+        self.camera_info = {
+            "cameras": [
+                {
+                    "id": "0",
+                    "facing": "back",
+                    "width": 3264,
+                    "height": 2448,
+                }
+            ]
+        }
+        self.audio_info = {
+            "PROPERTY_OUTPUT_SAMPLE_RATE": "48000",
+            "BLUETOOTH_A2DP_IS_ON": True,
+            "WIREDHEADSET_IS_CONNECTED": False,
+        }
+        self.wifi_scan = {
+            "networks": [
+                {"ssid": "FakeNet", "signal": -60, "secured": True}
+            ]
+        }
+        self.sensors = {"sensors": ["Touch Sensor", "gravity"]}
+        self.network_status = {
+            "network_operator_name": "FakeCarrier",
+            "network_type": "lte",
+            "network_roaming": False,
+            "data_enabled": "false",
+            "sim_state": "ready",
+        }
 
     async def get_battery(self) -> BatteryInfo:
         self.battery_calls += 1
@@ -116,6 +144,22 @@ class FakePlatform(Platform):
         if self._raise_on_wifi is not None:
             raise self._raise_on_wifi
         return "SSID: MyNetwork\nSignal: -65 dBm\nFrequency: 2412 MHz"
+
+    # --- read-only info ---
+    async def get_camera_info(self) -> dict:
+        return self.camera_info
+
+    async def get_audio_info(self) -> dict:
+        return self.audio_info
+
+    async def scan_wifi(self) -> dict:
+        return self.wifi_scan
+
+    async def list_sensors(self) -> dict:
+        return self.sensors
+
+    async def get_network_status(self) -> dict:
+        return self.network_status
 
     # --- location ---
     async def get_location(self) -> str:

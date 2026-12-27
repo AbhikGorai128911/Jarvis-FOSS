@@ -113,6 +113,11 @@ class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
             "volume.set",
             "brightness.set",
             "vibrate",
+            "camera.info",
+            "audio.info",
+            "wifi.scan",
+            "sensor.list",
+            "network.status",
         ):
             self.assertGreaterEqual(counts.get(intent, 0), 10, intent)
 
