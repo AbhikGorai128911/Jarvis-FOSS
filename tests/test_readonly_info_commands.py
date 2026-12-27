@@ -68,11 +68,6 @@ class TestReadonlyInfoCommands(unittest.IsolatedAsyncioTestCase):
             response = await router.execute_raw(raw)
         return response, calls
 
-    @staticmethod
-    def assert_short_lines(testcase: unittest.TestCase, message: str) -> None:
-        for line in message.splitlines():
-            testcase.assertLessEqual(len(line), 40, repr(line))
-
     async def test_camera_info_nested_jpeg_sizes(self) -> None:
         payload = [
             {
@@ -119,7 +114,6 @@ class TestReadonlyInfoCommands(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("Camera 0: back, 4000x3000", response.message)
         self.assertIn("Camera 1: front, 1280x720", response.message)
-        self.assert_short_lines(self, response.message)
 
         for phrase in ("show camera details", "what is my camera info"):
             with self.subTest(phrase=phrase):
@@ -148,6 +142,10 @@ class TestReadonlyInfoCommands(unittest.IsolatedAsyncioTestCase):
             ),
             "BLUETOOTH_A2DP_IS_ON": False,
             "WIREDHEADSET_IS_CONNECTED": False,
+            "AUDIOTRACK_SAMPLE_RATE": 48000,
+            "AUDIOTRACK_BUFFER_SIZE_IN_FRAMES": 3844,
+            "AUDIOTRACK_SAMPLE_RATE_LOW_LATENCY": 48000,
+            "AUDIOTRACK_BUFFER_SIZE_IN_FRAMES_LOW_LATENCY": 384,
         }
         response, calls = await self.run_command(
             "audio info", json.dumps(payload).encode()
@@ -157,9 +155,12 @@ class TestReadonlyInfoCommands(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls, [["termux-audio-info"]])
         self.assertEqual(response.data, payload)
         self.assertIn("Sample rate: 48000", response.message)
+        self.assertIn("Track rate: 48000", response.message)
+        self.assertIn("Track buffer: 3844", response.message)
+        self.assertIn("Low-latency rate: 48000", response.message)
+        self.assertIn("Low-latency buffer: 384", response.message)
         self.assertIn("Bluetooth A2DP: no", response.message)
         self.assertIn("Wired headset: no", response.message)
-        self.assert_short_lines(self, response.message)
 
         smart_response, smart_calls = await self.run_command(
             "show sound info", json.dumps(payload).encode()
@@ -213,13 +214,12 @@ class TestReadonlyInfoCommands(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(networks[0]["secured"])
         self.assertNotIn("FakeNet-11", response.message)
         self.assertNotIn("FakeNet-12", response.message)
-        self.assertIn("FakeNet-01: -42 dBm secured", response.message)
-        self.assertIn("FakeNet-02: -44 dBm open", response.message)
-        self.assertIn("(hidden): -46 dBm secured", response.message)
+        self.assertIn("FakeNet-01\n  -42 dBm, secured", response.message)
+        self.assertIn("FakeNet-02\n  -44 dBm, open", response.message)
+        self.assertIn("(hidden)\n  -46 dBm, secured", response.message)
         self.assertNotIn("AA:BB:CC", response.message)
         self.assertNotIn("bssid", repr(response.data).lower())
         self.assertNotIn("AA:BB:CC", repr(response.data))
-        self.assert_short_lines(self, response.message)
 
         smart_response, smart_calls = await self.run_command(
             "show nearby wifi networks", json.dumps(entries).encode()
@@ -230,6 +230,37 @@ class TestReadonlyInfoCommands(unittest.IsolatedAsyncioTestCase):
             parse_command("show nearby wifi networks").source["match"], "smart"
         )
         self.assertEqual(smart_calls, [["termux-wifi-scaninfo"]])
+
+    async def test_wifi_scan_long_names_not_truncated(self) -> None:
+        open_name = "VeryLongOpenNetworkName-" + "x" * 30
+        secured_name = "VeryLongSecuredNetworkName-" + "y" * 30
+        entries = [
+            {
+                "ssid": open_name,
+                "rssi": -70,
+                "capabilities": "[ESS]",
+            },
+            {
+                "ssid": secured_name,
+                "rssi": -65,
+                "capabilities": "[WPA2-PSK-CCMP][ESS]",
+            },
+        ]
+        response, calls = await self.run_command(
+            "wifi scan", json.dumps(entries).encode()
+        )
+        self.assertTrue(response.ok, response.message)
+        self.assertEqual(calls, [["termux-wifi-scaninfo"]])
+        self.assertEqual(
+            response.message,
+            f"{secured_name}\n"
+            "  -65 dBm, secured\n"
+            f"{open_name}\n"
+            "  -70 dBm, open",
+        )
+        self.assertNotIn("...", response.message)
+        self.assertIn(open_name, response.message)
+        self.assertIn(secured_name, response.message)
 
     async def test_wifi_scan_empty(self) -> None:
         response, calls = await self.run_command("wifi scan", b"[]")
@@ -251,7 +282,6 @@ class TestReadonlyInfoCommands(unittest.IsolatedAsyncioTestCase):
         self.assertIn("- Fake Accelerometer", response.message)
         self.assertIn("- Fake Gyroscope", response.message)
         self.assertIn("- gravity", response.message)
-        self.assert_short_lines(self, response.message)
 
         for phrase in ("list sensors", "what sensors are available"):
             with self.subTest(phrase=phrase):
@@ -322,7 +352,6 @@ class TestReadonlyInfoCommands(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Roaming: no", response.message)
         self.assertIn("Data enabled: no", response.message)
         self.assertIn("SIM state: ready", response.message)
-        self.assert_short_lines(self, response.message)
 
         for phrase in ("what is my network status", "show mobile network status"):
             with self.subTest(phrase=phrase):

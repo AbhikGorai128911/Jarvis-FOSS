@@ -322,6 +322,10 @@ _AUDIO_LABELS = {
     "PROPERTY_OUTPUT_SAMPLE_RATE": "Sample rate",
     "PROPERTY_OUTPUT_FRAMES_PER_BUFFER": "Frames/buffer",
     "PROPERTY_OUTPUT_SUPPORTED_AUDIO_FORMATS": "Audio formats",
+    "AUDIOTRACK_SAMPLE_RATE": "Track rate",
+    "AUDIOTRACK_BUFFER_SIZE_IN_FRAMES": "Track buffer",
+    "AUDIOTRACK_SAMPLE_RATE_LOW_LATENCY": "Low-latency rate",
+    "AUDIOTRACK_BUFFER_SIZE_IN_FRAMES_LOW_LATENCY": "Low-latency buffer",
     "BLUETOOTH_A2DP_IS_ON": "Bluetooth A2DP",
     "BLUETOOTH_SCO_IS_ON": "Bluetooth SCO",
     "WIREDHEADSET_IS_CONNECTED": "Wired headset",
@@ -353,13 +357,6 @@ def _value_text(value: Any) -> str:
     return str(value)
 
 
-def _fit_line(text: str, width: int = 40) -> str:
-    """Keep new compact outputs readable at 40 columns."""
-    if len(text) <= width:
-        return text
-    return text[: width - 3] + "..."
-
-
 def _render_cameras(data: Any) -> str:
     cameras = data.get("cameras", []) if isinstance(data, dict) else data
     if not isinstance(cameras, (list, tuple)) or not cameras:
@@ -376,7 +373,7 @@ def _render_cameras(data: Any) -> str:
             line = f"Camera {cam_id}: {facing}, {width}x{height}"
         else:
             line = f"Camera {cam_id}: {facing}"
-        lines.append(_fit_line(line))
+        lines.append(line)
     return "\n".join(lines) if lines else "No cameras found."
 
 
@@ -388,7 +385,7 @@ def _render_audio(data: Any) -> str:
         label = _AUDIO_LABELS.get(
             str(key), str(key).replace("_", " ").strip().capitalize()
         )
-        lines.append(_fit_line(f"{label}: {_value_text(value)}"))
+        lines.append(f"{label}: {_value_text(value)}")
     return "\n".join(lines)
 
 
@@ -433,9 +430,8 @@ def _render_wifi_scan(data: Any) -> str:
             else "? dBm"
         )
         security = "secured" if network["secured"] else "open"
-        lines.append(
-            _fit_line(f"{network['ssid']}: {signal_text} {security}")
-        )
+        lines.append(network["ssid"])
+        lines.append(f"  {signal_text}, {security}")
     return "\n".join(lines)
 
 
@@ -443,7 +439,7 @@ def _render_sensors(data: Any) -> str:
     sensors = data.get("sensors", []) if isinstance(data, dict) else data
     if not isinstance(sensors, (list, tuple)) or not sensors:
         return "No sensors found."
-    return "\n".join(_fit_line(f"- {sensor}") for sensor in sensors)
+    return "\n".join(f"- {sensor}" for sensor in sensors)
 
 
 def _render_network(data: Any) -> str:
@@ -456,8 +452,7 @@ def _render_network(data: Any) -> str:
     data_enabled = _yes_no(info.get("data_enabled"))
     sim_state = info.get("sim_state")
     return "\n".join(
-        _fit_line(line)
-        for line in (
+        (
             f"Operator: {_value_text(operator)}",
             f"Network type: {_value_text(network_type)}",
             f"Roaming: {roaming}",
