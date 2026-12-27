@@ -121,12 +121,14 @@ Screen.home #output {
     border: none;
     border-left: thick #2DD4BF;
     padding: 0 1;
-    align: left middle;
+    layout: vertical;
+    align: left top;
 }
 
 #command-input {
     width: 1fr;
     height: 1;
+    margin-top: 1;
     background: #161b22;
     border: none;
     color: #e8eaee;
@@ -135,6 +137,17 @@ Screen.home #output {
 
 #command-input:focus {
     border: none;
+}
+
+#activity-spinner {
+    width: 100%;
+    height: 1;
+    display: none;
+    background: #161b22;
+    color: #22D3EE;
+    border: none;
+    padding: 0;
+    margin: 0;
 }
 
 #key-hints {

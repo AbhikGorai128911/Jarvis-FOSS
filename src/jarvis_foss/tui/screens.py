@@ -6,7 +6,7 @@ from jarvis_foss import __version__
 from jarvis_foss.core.router import CommandRouter
 from jarvis_foss.platforms.base import Platform
 from jarvis_foss.tui.theme import build_logo
-from jarvis_foss.tui.widgets import KeyHints, OutputLog
+from jarvis_foss.tui.widgets import ActivitySpinner, KeyHints, OutputLog
 
 from textual import work
 from textual.binding import Binding
@@ -89,6 +89,8 @@ class MainScreen(Screen):
         self._is_home = True
         self._debug = False
         self._submit_seq = 0
+        self._slide_token = 0
+        self._slide_in_progress = False
 
     def compose(self):
         yield Vertical(
@@ -99,6 +101,7 @@ class MainScreen(Screen):
         yield OutputLog(id="output")
         yield Container(
             Input(placeholder="Type a command... (/help)", id="command-input"),
+            ActivitySpinner(id="activity-spinner"),
             id="input-bar",
         )
         yield KeyHints(id="key-hints")
@@ -109,12 +112,17 @@ class MainScreen(Screen):
 
     def on_resize(self, event: Resize) -> None:
         self._refresh_logo(event.size.width)
+        spinner = self.query_one("#activity-spinner", ActivitySpinner)
+        if spinner.is_animating:
+            spinner.refresh()
 
     def _refresh_logo(self, width: int) -> None:
         self.query_one("#logo", Static).update(build_logo(width))
 
     def _stop_slide(self) -> None:
         """Stop any slide animation and restore the bars to layout position."""
+        self._slide_token += 1
+        self._slide_in_progress = False
         for selector in ("#input-bar", "#key-hints"):
             widget = self.query_one(selector)
             self.app.animator.force_stop_animation(widget, "offset")
@@ -131,6 +139,13 @@ class MainScreen(Screen):
             self._is_home = False
             self.remove_class("home")
 
+    def _on_slide_complete(self, token: int) -> None:
+        if token != self._slide_token or not self._slide_in_progress:
+            return
+        self._slide_in_progress = False
+        spinner = self.query_one("#activity-spinner", ActivitySpinner)
+        spinner.set_ready(True)
+
     def _begin_leaving_home(self) -> None:
         """Hide the hero and slide the input bar and key hints to the bottom."""
         input_bar = self.query_one("#input-bar", Container)
@@ -139,6 +154,12 @@ class MainScreen(Screen):
         home_hints = hints.region
 
         self._show_output()
+
+        self._slide_token += 1
+        token = self._slide_token
+        self._slide_in_progress = True
+        spinner = self.query_one("#activity-spinner", ActivitySpinner)
+        spinner.set_ready(False)
 
         screen_height = self.app.size.height
         final_hints_y = screen_height - home_hints.height
@@ -155,6 +176,11 @@ class MainScreen(Screen):
                 "offset",
                 Offset(0, 0),
                 duration=HOME_SLIDE_DURATION,
+                on_complete=(
+                    (lambda token=token: self._on_slide_complete(token))
+                    if widget is input_bar
+                    else None
+                ),
             )
 
     @staticmethod
@@ -166,6 +192,7 @@ class MainScreen(Screen):
 
     def _clear_to_home(self) -> None:
         self._router.clear_session()
+        self.query_one("#activity-spinner", ActivitySpinner).reset()
         self.query_one("#output", OutputLog).clear()
         self._show_home()
 
@@ -212,27 +239,33 @@ class MainScreen(Screen):
             output.scroll_end()
             return
 
-        result = await self._router.execute_raw(raw)
-        if result.action == "clear":
-            self._clear_to_home()
-            return
+        spinner = self.query_one("#activity-spinner", ActivitySpinner)
+        try:
+            result = await self._router.execute_raw(raw)
+            if result.action == "clear":
+                self._clear_to_home()
+                return
 
-        self._echo_if_late(output, raw, echo_seq)
-        if self._debug:
-            request = self._router.last_request
-            if request is None:
-                output.write_line("no request")
-            else:
-                output.write_line(
-                    json.dumps(request.to_dict(), indent=2, ensure_ascii=False)
-                )
-        if result.message:
-            style = None if result.ok else "error"
-            output.write_line(result.message, style=style)
-        if result.action == "exit":
-            self.app.exit()
-        output.write_line("")
-        output.scroll_end()
+            self._echo_if_late(output, raw, echo_seq)
+            if self._debug:
+                request = self._router.last_request
+                if request is None:
+                    output.write_line("no request")
+                else:
+                    output.write_line(
+                        json.dumps(
+                            request.to_dict(), indent=2, ensure_ascii=False
+                        )
+                    )
+            if result.message:
+                style = None if result.ok else "error"
+                output.write_line(result.message, style=style)
+            if result.action == "exit":
+                self.app.exit()
+            output.write_line("")
+            output.scroll_end()
+        finally:
+            spinner.remove_command()
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         input_widget = self.query_one("#command-input", Input)
@@ -250,6 +283,9 @@ class MainScreen(Screen):
             self._begin_leaving_home()
         else:
             self._show_output()
+
+        if self._slash_name(raw) is None:
+            self.query_one("#activity-spinner", ActivitySpinner).add_command()
 
         output = self.query_one("#output", OutputLog)
         output.write_line(f"> {raw}")
