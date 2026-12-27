@@ -375,6 +375,37 @@ class CommandRouter:
                 data = await self._platform.get_wifi()
             elif intent == "wifi.scan":
                 data = await self._platform.scan_wifi()
+            elif intent == "wifi.set":
+                enabled = bool(args["enabled"])
+                result = await self._platform.set_wifi(enabled)
+                data = (
+                    result
+                    if isinstance(result, dict)
+                    else {"enabled": enabled}
+                )
+            elif intent == "wake.set":
+                enabled = bool(args["enabled"])
+                result = await self._platform.set_wake_lock(enabled)
+                data = (
+                    result
+                    if isinstance(result, dict)
+                    else {"enabled": enabled}
+                )
+            elif intent == "fingerprint.auth":
+                result = await self._platform.fingerprint()
+                data = result if isinstance(result, dict) else {}
+            elif intent == "file.scan":
+                result = await self._platform.scan_file(args["path"])
+                if isinstance(result, dict):
+                    data = result
+                else:
+                    data = {"output": str(result) if result is not None else ""}
+            elif intent == "file.pick":
+                result = await self._platform.pick_file(args.get("name"))
+                if isinstance(result, dict):
+                    data = result
+                else:
+                    data = {"path": result}
             elif intent == "camera.info":
                 data = await self._platform.get_camera_info()
             elif intent == "audio.info":

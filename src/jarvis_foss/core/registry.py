@@ -252,6 +252,38 @@ REGISTRY: dict[str, IntentSpec] = {
         ),
         help_text="Ask a question in a dialog (dialog <question>).",
     ),
+    "wake.set": IntentSpec(
+        name="wake.set",
+        args=(
+            ArgSpec(name="enabled", type="boolean", required=True),
+        ),
+        help_text="Enable or disable the wake lock (wake on | wake off).",
+    ),
+    "wifi.set": IntentSpec(
+        name="wifi.set",
+        args=(
+            ArgSpec(name="enabled", type="boolean", required=True),
+        ),
+        help_text="Turn Wi-Fi on or off (wifi on | wifi off).",
+    ),
+    "fingerprint.auth": IntentSpec(
+        name="fingerprint.auth",
+        help_text="Verify your fingerprint (fingerprint).",
+    ),
+    "file.scan": IntentSpec(
+        name="file.scan",
+        args=(
+            ArgSpec(name="path", type="string", required=True),
+        ),
+        help_text="Scan a file (scan <file>).",
+    ),
+    "file.pick": IntentSpec(
+        name="file.pick",
+        args=(
+            ArgSpec(name="name", type="string", required=False),
+        ),
+        help_text="Pick a file into ~/jarvis-media (pick [name]).",
+    ),
 }
 
 #: Convenient alias used by callers/tests.
@@ -289,6 +321,13 @@ def validate_arguments(intent: str, args: dict[str, Any]) -> dict[str, Any]:
             normalized[arg.name] = arg.default
             continue
         value = args[arg.name]
+        if (
+            value is None
+            and intent == "file.pick"
+            and arg.name == "name"
+        ):
+            normalized[arg.name] = None
+            continue
         if arg.type == "string":
             if not isinstance(value, str):
                 raise RegistryError(

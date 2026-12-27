@@ -108,3 +108,23 @@ class Platform(ABC):
     @abstractmethod
     async def get_network_status(self) -> dict:
         """Return allowlisted mobile network status fields only."""
+
+    @abstractmethod
+    async def set_wake_lock(self, enabled: bool) -> dict:
+        """Enable or disable the wake lock."""
+
+    @abstractmethod
+    async def set_wifi(self, enabled: bool) -> dict:
+        """Turn Wi-Fi on or off."""
+
+    @abstractmethod
+    async def fingerprint(self) -> dict:
+        """Authenticate with the fingerprint sensor."""
+
+    @abstractmethod
+    async def scan_file(self, file_path: str) -> dict:
+        """Ask the media scanner to scan a file."""
+
+    @abstractmethod
+    async def pick_file(self, name: str | None = None) -> dict:
+        """Let the user pick a file and save it in the media folder."""

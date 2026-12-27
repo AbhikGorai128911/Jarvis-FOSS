@@ -1,9 +1,9 @@
 """Offline typo correction for smart parser command words.
 
 Only single-edit (including adjacent transposition) corrections are made for
-tokens of five or more letters. Payload text, paths, numbers and negations are
-never corrected. If a token has more than one possible correction, nothing is
-corrected.
+tokens of five or more letters (plus the short command words wake, wifi, scan
+and pick). Payload text, paths, numbers and negations are never corrected. If
+a token has more than one possible correction, nothing is corrected.
 """
 
 from __future__ import annotations
@@ -57,6 +57,22 @@ _COMMAND_WORDS = (
     "full",
     "mute",
     "screen",
+    "wake",
+    "wakelock",
+    "wifi",
+    "fingerprint",
+    "fingerprints",
+    "biometric",
+    "biometrics",
+    "scan",
+    "rescan",
+    "index",
+    "pick",
+    "choose",
+    "select",
+    "import",
+    "register",
+    "refresh",
 )
 
 _COMMON_WORDS = (
@@ -256,6 +272,22 @@ _PAYLOAD_MARKERS = frozenset(
         "playing",
         "copy",
         "clip",
+        "scan",
+        "rescan",
+        "index",
+        "add",
+        "include",
+        "register",
+        "update",
+        "refresh",
+        "rebuild",
+        "reindex",
+        "pick",
+        "choose",
+        "select",
+        "grab",
+        "import",
+        "browse",
     }
 )
 
@@ -318,13 +350,19 @@ def _is_number_token(token: str) -> bool:
     return bool(body) and body.isdigit()
 
 
+#: Short four-letter command words that still deserve typo correction.
+_SHORT_COMMAND_TARGETS = frozenset({"wake", "wifi", "scan", "pick"})
+
+
 def _candidates(token: str) -> list[str]:
-    if len(token) < 5:
+    if len(token) < 4:
         return []
     return sorted(
         word
         for word in FUZZY_TARGETS
-        if len(word) >= 5 and _within_one_edit(token, word)
+        if (
+            len(word) >= 5 or word in _SHORT_COMMAND_TARGETS
+        ) and _within_one_edit(token, word)
     )
 
 
@@ -385,7 +423,7 @@ def correct_typos(
 
     tentative: dict[int, str] = {}
     for index, token in enumerate(tokens):
-        if len(token) < 5:
+        if len(token) < 4:
             continue
         if _is_number_token(token):
             continue

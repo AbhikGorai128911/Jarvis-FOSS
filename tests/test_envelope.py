@@ -124,7 +124,8 @@ class TestRegistry(unittest.TestCase):
             "location.get", "photo.take",
             "record.start", "record.stop", "media.play", "media.pause",
             "media.resume", "media.stop", "file.share", "file.open",
-            "dialog.ask",
+            "dialog.ask", "wake.set", "wifi.set", "fingerprint.auth",
+            "file.scan", "file.pick",
         }
         self.assertEqual(set(REGISTRY.keys()), expected)
         self.assertIs(INTENTS, REGISTRY)

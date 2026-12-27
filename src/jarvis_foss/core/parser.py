@@ -10,6 +10,14 @@ from typing import Any
 
 from jarvis_foss.core.envelope import Request
 from jarvis_foss.core.nlu.fuzzy import correct_typos
+from jarvis_foss.core.nlu.lexicon import (
+    GENERAL_ARTICLES,
+    PICK_LEADING_GRAMMAR,
+    PICK_OBJECTS,
+    SCAN_NATURAL_LEADING,
+    SCAN_OBJECTS,
+    WIFI_SCAN_PATH_WORDS,
+)
 from jarvis_foss.core.nlu.normalize import analyze
 from jarvis_foss.core.nlu.match import parse_smart, parse_smart_payload
 
@@ -37,13 +45,17 @@ SUPPORTED_COMMANDS = (
     "share",
     "open",
     "dialog",
+    "wake",
+    "fingerprint",
+    "scan",
+    "pick",
 )
 
 #: Commands whose trailing <text> keeps the user's original capitalisation.
 TEXT_COMMANDS = ("clip", "toast", "notify", "say")
 
 #: Commands that take a file path argument (preserving capitalisation).
-FILE_COMMANDS = ("share", "open")
+FILE_COMMANDS = ("share", "open", "scan")
 
 #: Valid audio streams for the volume command (from termux-volume -h).
 VOLUME_STREAMS = ("alarm", "music", "notification", "ring", "system", "call")
@@ -99,6 +111,77 @@ def _smart_request(
     )
 
 
+def _looks_like_wifi_scan_path(path: str) -> bool:
+    tokens = analyze(path).tokens
+    if not tokens:
+        return False
+    allowed = set(WIFI_SCAN_PATH_WORDS)
+    has_wifi = any(
+        token in ("wifi", "wi-fi", "wireless", "network", "networks")
+        for token in tokens
+    )
+    return has_wifi and all(token in allowed for token in tokens)
+
+
+def _looks_like_fingerprint_scan(value: str) -> bool:
+    tokens = analyze(value).tokens
+    if any(
+        token in ("fingerprint", "fingerprints", "biometric", "biometrics")
+        for token in tokens
+    ):
+        return True
+    return any(
+        tokens[index] == "finger"
+        and tokens[index + 1] in ("print", "prints")
+        for index in range(len(tokens) - 1)
+    )
+
+
+def _looks_like_natural_scan(args: tuple[str, ...]) -> bool:
+    lowered = [arg.lower() for arg in args]
+    if not lowered:
+        return False
+    if lowered[0] in SCAN_NATURAL_LEADING:
+        return True
+    if (
+        lowered[0] in GENERAL_ARTICLES
+        and len(lowered) > 1
+        and lowered[1] in SCAN_OBJECTS
+    ):
+        return True
+    return False
+
+
+def _looks_like_natural_pick(args: tuple[str, ...]) -> bool:
+    lowered = [arg.lower() for arg in args]
+    if not lowered:
+        return False
+    first = lowered[0]
+    if first in PICK_LEADING_GRAMMAR or first in PICK_OBJECTS:
+        return True
+    if (
+        first in ("my", "your", "this", "that", "our")
+        and len(lowered) > 1
+        and lowered[1] in PICK_OBJECTS
+    ):
+        return True
+    return False
+
+
+def _strip_outer_quote_pair(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        return value[1:-1]
+    return value
+
+
+def _validate_pick_name(name: str) -> None:
+    if "/" in name or ".." in name:
+        raise ParseError(
+            "invalid_argument",
+            {"kind": "pick_invalid_name", "name": name},
+        )
+
+
 def _resolve_brightness_value(descriptor: dict[str, Any]) -> int:
     kind = descriptor.get("type")
     if kind == "number":
@@ -130,6 +213,11 @@ def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
     if intent in ("battery.get", "volume.get"):
         return _smart_request(intent, {}, rule, text)
 
+    if intent in ("wake.set", "wifi.set"):
+        return _smart_request(
+            intent, {"enabled": bool(args["enabled"])}, rule, text
+        )
+
     if intent == "brightness.set":
         level = _resolve_brightness_value(args["value"])
         if not (0 <= level <= 255):
@@ -158,6 +246,7 @@ def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
         "media.stop",
         "speech.listen",
         "clipboard.get",
+        "fingerprint.auth",
     ):
         return _smart_request(intent, {}, rule, text)
 
@@ -171,6 +260,25 @@ def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
 
     if intent in ("file.share", "file.open", "media.play"):
         return _smart_request(intent, {"path": args["path"]}, rule, text)
+
+    if intent == "file.scan":
+        path = str(args["path"])
+        # "scan wifi" and "scan my fingerprint" must remain their own commands.
+        if _looks_like_wifi_scan_path(path) or _looks_like_fingerprint_scan(path):
+            return None
+        return _smart_request(intent, {"path": path}, rule, text)
+
+    if intent == "file.pick":
+        name = args.get("name")
+        if name is not None:
+            name = str(name)
+            _validate_pick_name(name)
+            if not name.strip():
+                name = None
+        pick_args: dict[str, Any] = {}
+        if name is not None:
+            pick_args["name"] = name
+        return _smart_request(intent, pick_args, rule, text)
 
     if intent == "dialog.ask":
         return _smart_request(
@@ -440,6 +548,11 @@ def _exact_parse(text: str) -> Request:
                     {"kind": "wifi_scan_usage"},
                 )
             return _request("wifi.scan", {}, "wifi.scan", text)
+        if len(args) == 1 and args[0].lower() in ("on", "off"):
+            enabled = args[0].lower() == "on"
+            return _request(
+                "wifi.set", {"enabled": enabled}, "wifi.set", text
+            )
         if len(args) != 0:
             raise ParseError(
                 "invalid_argument",
@@ -530,6 +643,49 @@ def _exact_parse(text: str) -> Request:
             raise ParseError(code, {"kind": "torch_usage"})
         enabled = args[0].lower() == "on"
         return _request("torch.set", {"enabled": enabled}, "torch.set", text)
+
+    # --- wake ---
+    if name == "wake":
+        if len(args) != 1 or args[0].lower() not in ("on", "off"):
+            code = "missing_argument" if len(args) == 0 else "invalid_argument"
+            raise ParseError(code, {"kind": "wake_usage"})
+        enabled = args[0].lower() == "on"
+        return _request("wake.set", {"enabled": enabled}, "wake.set", text)
+
+    # --- fingerprint ---
+    if name == "fingerprint":
+        if len(args) != 0:
+            raise ParseError(
+                "invalid_argument", {"kind": "fingerprint_usage"}
+            )
+        return _request("fingerprint.auth", {}, "fingerprint.auth", text)
+
+    # --- scan <file> ---
+    if name == "scan":
+        if len(args) == 0:
+            raise ParseError("missing_argument", {"kind": "scan_usage"})
+        full_path = " ".join(args)
+        # Leave natural scan wording, Wi-Fi scans and fingerprint scans to the
+        # smart parser.
+        if (
+            _looks_like_wifi_scan_path(full_path)
+            or _looks_like_fingerprint_scan(full_path)
+            or _looks_like_natural_scan(args)
+        ):
+            raise ParseError("missing_argument", {"kind": "scan_usage"})
+        return _request("file.scan", {"path": full_path}, "file.scan", text)
+
+    # --- pick [name] ---
+    if name == "pick":
+        if len(args) == 0:
+            return _request("file.pick", {}, "file.pick", text)
+        if _looks_like_natural_pick(args):
+            raise ParseError("missing_argument", {"kind": "pick_usage"})
+        full_name = _strip_outer_quote_pair(" ".join(args))
+        if not full_name.strip():
+            raise ParseError("missing_argument", {"kind": "pick_usage"})
+        _validate_pick_name(full_name)
+        return _request("file.pick", {"name": full_name}, "file.pick", text)
 
     # --- photo ---
     if name == "photo":

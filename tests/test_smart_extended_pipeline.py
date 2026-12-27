@@ -57,7 +57,13 @@ def _normalize_argv(argv: list[str]) -> list[str]:
     if argv and argv[0] == "termux-microphone-record" and "-f" in argv:
         index = argv.index("-f")
         return argv[: index + 1] + ["<recording>"] + argv[index + 2 :]
+    if argv and argv[0] == "termux-storage-get":
+        return [argv[0], "<PICK_PATH>"]
     return argv
+
+
+async def _instant_sleep(*_args, **_kwargs) -> None:
+    return None
 
 
 class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
@@ -72,6 +78,18 @@ class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
             if argv and argv[0] == "termux-camera-photo":
                 with open(argv[-1], "wb") as fh:
                     fh.write(b"fake-jpeg")
+            if argv and argv[0] == "termux-storage-get":
+                os.makedirs(os.path.dirname(argv[1]), exist_ok=True)
+                with open(argv[1], "wb") as fh:
+                    fh.write(b"picked")
+                return _FakeProc(b"")
+            if argv and argv[0] == "termux-fingerprint":
+                return _FakeProc(
+                    b'{"errors": [], "failed_attempts": 0, '
+                    b'"auth_result": "AUTH_RESULT_SUCCESS"}'
+                )
+            if argv and argv[0] == "termux-media-scan":
+                return _FakeProc(b"Finished scanning 1 file(s)\n")
             if argv == ["termux-volume"]:
                 return _FakeProc(_streams_json(max_volume))
             if argv == ["termux-battery-status"]:
@@ -84,6 +102,9 @@ class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp, patch(
             "jarvis_foss.platforms.termux._MEDIA_ROOT",
             os.path.join(tmp, "media"),
+        ), patch(
+            "jarvis_foss.platforms.termux.asyncio.sleep",
+            new=_instant_sleep,
         ), patch(
             "jarvis_foss.platforms.termux.asyncio.create_subprocess_exec",
             side_effect=fake_exec,
@@ -118,6 +139,11 @@ class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
             "wifi.scan",
             "sensor.list",
             "network.status",
+            "wake.set",
+            "wifi.set",
+            "fingerprint.auth",
+            "file.scan",
+            "file.pick",
         ):
             self.assertGreaterEqual(counts.get(intent, 0), 10, intent)
 

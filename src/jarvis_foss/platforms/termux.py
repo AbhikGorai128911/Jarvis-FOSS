@@ -24,6 +24,11 @@ TIMEOUT_SECONDS = 10.0
 #: Base directory for Jarvis media (outside the repo).
 _MEDIA_ROOT = os.path.expanduser("~/jarvis-media")
 
+#: Pick waits for the user to choose a file and for it to finish writing.
+_PICK_TIMEOUT_SECONDS = 120.0
+_PICK_STABLE_SECONDS = 2.0
+_PICK_POLL_INTERVAL = 1.0
+
 #: All Termux:API binaries this platform depends on.
 _TERMUX_API_TOOLS = (
     "termux-battery-status",
@@ -37,8 +42,12 @@ _TERMUX_API_TOOLS = (
     "termux-notification",
     "termux-tts-speak",
     "termux-wifi-connectioninfo",
+    "termux-wifi-enable",
     "termux-wifi-scaninfo",
     "termux-location",
+    "termux-fingerprint",
+    "termux-wake-lock",
+    "termux-wake-unlock",
     "termux-camera-photo",
     "termux-camera-info",
     "termux-audio-info",
@@ -46,6 +55,8 @@ _TERMUX_API_TOOLS = (
     "termux-telephony-deviceinfo",
     "termux-microphone-record",
     "termux-speech-to-text",
+    "termux-media-scan",
+    "termux-storage-get",
     "termux-share",
     "termux-open",
     "termux-dialog",
@@ -55,6 +66,7 @@ _TERMUX_API_TOOLS = (
 # Slow commands need longer timeouts so they don't freeze the UI.
 _SLOW_TIMEOUTS = {
     "termux-location": 15.0,
+    "termux-fingerprint": 60.0,
     "termux-tts-speak": 10.0,
     "termux-speech-to-text": 30.0,
     "termux-dialog": 120.0,
@@ -87,6 +99,34 @@ class TermuxPlatform(Platform):
         if "permission" in lowered or "denied" in lowered:
             return "permission_missing"
         return "failed"
+
+    @staticmethod
+    def _clean_path(file_path: str) -> str:
+        """Resolve a user-supplied path the same way for file commands."""
+        expanded = os.path.expanduser(file_path)
+        if os.path.exists(expanded):
+            return expanded
+        # Strip matching quotes around the whole path first.
+        if (
+            len(expanded) >= 2
+            and expanded[0] == expanded[-1]
+            and expanded[0] in ("'", '"')
+        ):
+            expanded = os.path.expanduser(expanded[1:-1])
+            if os.path.exists(expanded):
+                return expanded
+        # Otherwise strip matching quotes around individual path parts.
+        parts = expanded.split(os.sep)
+        cleaned_parts = []
+        for part in parts:
+            if len(part) >= 2 and (
+                (part[0] == part[-1] == '"')
+                or (part[0] == part[-1] == "'")
+            ):
+                cleaned_parts.append(part[1:-1])
+            else:
+                cleaned_parts.append(part)
+        return os.path.expanduser(os.sep.join(cleaned_parts))
 
     async def _run(
         self,
@@ -173,6 +213,11 @@ class TermuxPlatform(Platform):
         await self._run("termux-torch", "on" if enabled else "off")
         return {"enabled": enabled}
 
+    async def set_wake_lock(self, enabled: bool) -> dict:
+        command = "termux-wake-lock" if enabled else "termux-wake-unlock"
+        await self._run(command, expect_json=False)
+        return {"enabled": enabled}
+
     # --- clip ---
     async def get_clipboard(self) -> dict:
         result = await self._run("termux-clipboard-get", expect_json=False)
@@ -235,6 +280,15 @@ class TermuxPlatform(Platform):
             "rssi": data.get("rssi", "unknown"),
             "frequency_mhz": data.get("frequency_mhz", "unknown"),
         }
+
+    async def set_wifi(self, enabled: bool) -> dict:
+        # termux-wifi-enable prints nothing; plain output is expected.
+        await self._run(
+            "termux-wifi-enable",
+            "true" if enabled else "false",
+            expect_json=False,
+        )
+        return {"enabled": enabled}
 
     # --- camera info ---
     async def get_camera_info(self) -> dict:
@@ -351,6 +405,31 @@ class TermuxPlatform(Platform):
             "network_roaming": data.get("network_roaming"),
             "data_enabled": data.get("data_enabled"),
             "sim_state": data.get("sim_state"),
+        }
+
+    # --- fingerprint (slow) ---
+    async def fingerprint(self) -> dict:
+        data = await self._run(
+            "termux-fingerprint",
+            timeout=_SLOW_TIMEOUTS["termux-fingerprint"],
+            expect_json=True,
+        )
+        auth_result = (
+            data.get("auth_result") if isinstance(data, dict) else None
+        )
+        if auth_result != "AUTH_RESULT_SUCCESS":
+            raise PlatformError(
+                "failed or cancelled",
+                code="failed",
+                details={
+                    "kind": "fingerprint_failed",
+                    "auth_result": auth_result,
+                },
+            )
+        return {
+            "errors": data.get("errors", []),
+            "failed_attempts": data.get("failed_attempts", 0),
+            "auth_result": auth_result,
         }
 
     # --- location (slow) ---
@@ -502,25 +581,7 @@ class TermuxPlatform(Platform):
             await self._run("termux-media-player", action, expect_json=False)
             return {"status": "ready"}
 
-        # If the path exists as-is, use it.
-        # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
-        # Keep apostrophes that are part of a name (e.g. Don't Stop.flac).
-        expanded = os.path.expanduser(file_path)
-        # Check if the path exists as-is
-        if os.path.exists(expanded):
-            clean_path = expanded
-        else:
-            # Remove matching quotes around path parts
-            parts = expanded.split(os.sep)
-            cleaned_parts = []
-            for part in parts:
-                if len(part) >= 2 and ((part[0] == part[-1] == '"') or (part[0] == part[-1] == "'")):
-                    inner = part[1:-1]
-                    cleaned_parts.append(inner)
-                else:
-                    cleaned_parts.append(part)
-            clean_path = os.sep.join(cleaned_parts)
-            clean_path = os.path.expanduser(clean_path)
+        clean_path = self._clean_path(file_path)
 
         # Check if the resolved path exists
         if not os.path.exists(clean_path):
@@ -545,59 +606,110 @@ class TermuxPlatform(Platform):
     # --- share file ---
     async def share_file(self, file_path: str) -> dict:
         # termux-share takes the file as a positional argument, no -f flag
-        # If the path exists as-is, use it.
-        # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
-        # Keep apostrophes that are part of a name (e.g. Don't Stop.flac).
-        expanded = os.path.expanduser(file_path)
-        # Check if the path exists as-is
-        if os.path.exists(expanded):
-            clean_path = expanded
-        else:
-            # Remove matching quotes around path parts
-            # Shell-style: remove outermost matching quotes from each path component
-            parts = expanded.split(os.sep)
-            cleaned_parts = []
-            for part in parts:
-                # Check for matching single or double quotes at the start and end
-                if len(part) >= 2 and ((part[0] == part[-1] == '"') or (part[0] == part[-1] == "'")):
-                    # Keep apostrophes that are part of the name (e.g. Don't -> first char is ', last is ')
-                    # But if the whole part is just a quoted name, strip the outer quotes
-                    inner = part[1:-1]
-                    # Only strip if there are no other unescaped quotes inside that would be apostrophes
-                    # Simple heuristic: if removing quotes leaves a reasonable path, do it
-                    cleaned_parts.append(inner)
-                else:
-                    cleaned_parts.append(part)
-            clean_path = os.sep.join(cleaned_parts)
-            # Expand ~ again after quote removal
-            clean_path = os.path.expanduser(clean_path)
+        clean_path = self._clean_path(file_path)
         await self._run("termux-share", clean_path, expect_json=False)
         return {}
 
     # --- open file ---
     async def open_file(self, file_path: str) -> dict:
         # termux-open may require "Allow external apps" permission
-        # If the path exists as-is, use it.
-        # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
-        # Keep apostrophes that are part of a name (e.g. Don't Stop.flac).
-        expanded = os.path.expanduser(file_path)
-        # Check if the path exists as-is
-        if os.path.exists(expanded):
-            clean_path = expanded
-        else:
-            # Remove matching quotes around path parts
-            parts = expanded.split(os.sep)
-            cleaned_parts = []
-            for part in parts:
-                if len(part) >= 2 and ((part[0] == part[-1] == '"') or (part[0] == part[-1] == "'")):
-                    inner = part[1:-1]
-                    cleaned_parts.append(inner)
-                else:
-                    cleaned_parts.append(part)
-            clean_path = os.sep.join(cleaned_parts)
-            clean_path = os.path.expanduser(clean_path)
+        clean_path = self._clean_path(file_path)
         await self._run("termux-open", clean_path, expect_json=False)
         return {"path": clean_path}
+
+    # --- media scan ---
+    async def scan_file(self, file_path: str) -> dict:
+        clean_path = self._clean_path(file_path)
+        if not os.path.exists(clean_path):
+            raise PlatformError(
+                code="not_found",
+                details={"kind": "file_not_found", "path": file_path},
+            )
+        text = await self._run(
+            "termux-media-scan", clean_path, expect_json=False
+        )
+        output = text.strip() if isinstance(text, str) else ""
+        return {"path": clean_path, "output": output}
+
+    # --- pick file (storage get) ---
+    async def pick_file(self, name: str | None = None) -> dict:
+        if name is not None and ("/" in name or ".." in name):
+            message = (
+                f"Invalid pick name '{name}': "
+                "must not contain '/' or '..'."
+            )
+            raise PlatformError(
+                message,
+                code="invalid_argument",
+                details={"kind": "pick_invalid_name", "name": name},
+            )
+
+        os.makedirs(_MEDIA_ROOT, exist_ok=True)
+        if name:
+            dest = os.path.join(_MEDIA_ROOT, name)
+            if os.path.exists(dest):
+                raise PlatformError(
+                    f"File already exists: {dest}",
+                    code="invalid_argument",
+                    details={"kind": "pick_exists", "path": dest},
+                )
+        else:
+            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            base = f"picked_{timestamp}"
+            dest = os.path.join(_MEDIA_ROOT, base)
+            suffix = 1
+            while os.path.exists(dest):
+                dest = os.path.join(_MEDIA_ROOT, f"{base}_{suffix}")
+                suffix += 1
+
+        try:
+            await self._run(
+                "termux-storage-get",
+                dest,
+                expect_json=False,
+                timeout=_PICK_TIMEOUT_SECONDS,
+            )
+        except MissingTermuxAPIError as exc:
+            if getattr(exc, "code", None) == "timeout":
+                raise PlatformError(
+                    "No file picked.",
+                    code="failed",
+                    details={"kind": "pick_timeout", "path": dest},
+                ) from exc
+            raise
+
+        elapsed = 0.0
+        last_size: int | None = None
+        stable_since: float | None = None
+        while elapsed <= _PICK_TIMEOUT_SECONDS:
+            size = 0
+            try:
+                if os.path.exists(dest):
+                    size = os.path.getsize(dest)
+            except OSError:
+                size = 0
+            if size > 0:
+                if last_size is None or size != last_size:
+                    last_size = size
+                    stable_since = elapsed
+                elif (
+                    stable_since is not None
+                    and elapsed - stable_since >= _PICK_STABLE_SECONDS
+                ):
+                    return {"path": dest}
+            else:
+                last_size = None
+                stable_since = None
+            if elapsed >= _PICK_TIMEOUT_SECONDS:
+                break
+            await asyncio.sleep(_PICK_POLL_INTERVAL)
+            elapsed += _PICK_POLL_INTERVAL
+
+        raise PlatformError(
+            "No file picked.",
+            code="failed",
+            details={"kind": "pick_timeout", "path": dest},
+        )
 
     # --- dialog ---
     async def show_dialog(self, question: str) -> dict:

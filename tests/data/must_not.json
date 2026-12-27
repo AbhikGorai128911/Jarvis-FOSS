@@ -474,5 +474,157 @@
   {
     "text": "do not check sim status",
     "reason": "negation"
+  },
+  {
+    "text": "don't turn on wake lock",
+    "reason": "negation"
+  },
+  {
+    "text": "never enable wake lock",
+    "reason": "negation"
+  },
+  {
+    "text": "do not wake the phone",
+    "reason": "negation"
+  },
+  {
+    "text": "don't turn wifi on",
+    "reason": "negation"
+  },
+  {
+    "text": "never turn off wifi",
+    "reason": "negation"
+  },
+  {
+    "text": "do not disable wifi",
+    "reason": "negation"
+  },
+  {
+    "text": "don't scan my fingerprint",
+    "reason": "negation"
+  },
+  {
+    "text": "never verify my fingerprint",
+    "reason": "negation"
+  },
+  {
+    "text": "do not unlock with fingerprint",
+    "reason": "negation"
+  },
+  {
+    "text": "don't scan README.md",
+    "reason": "negation"
+  },
+  {
+    "text": "never rescan README.md",
+    "reason": "negation"
+  },
+  {
+    "text": "do not pick a file",
+    "reason": "negation"
+  },
+  {
+    "text": "never choose a file",
+    "reason": "negation"
+  },
+  {
+    "text": "don't import a file",
+    "reason": "negation"
+  },
+  {
+    "text": "never grab a document",
+    "reason": "negation"
+  },
+  {
+    "text": "do not select a file",
+    "reason": "negation"
+  },
+  {
+    "text": "is wifi enabled?",
+    "reason": "question"
+  },
+  {
+    "text": "is the wake lock enabled?",
+    "reason": "question"
+  },
+  {
+    "text": "is wake on?",
+    "reason": "question"
+  },
+  {
+    "text": "is the wake lock active?",
+    "reason": "question"
+  },
+  {
+    "text": "is my fingerprint set up?",
+    "reason": "question"
+  },
+  {
+    "text": "is fingerprint enabled?",
+    "reason": "question"
+  },
+  {
+    "text": "is the fingerprint working?",
+    "reason": "question"
+  },
+  {
+    "text": "did you scan the file?",
+    "reason": "question"
+  },
+  {
+    "text": "is the scan done?",
+    "reason": "question"
+  },
+  {
+    "text": "is scanning on?",
+    "reason": "question"
+  },
+  {
+    "text": "is picking active?",
+    "reason": "question"
+  },
+  {
+    "text": "did you pick a file?",
+    "reason": "question"
+  },
+  {
+    "text": "is pick ready?",
+    "reason": "question"
+  },
+  {
+    "text": "scan",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "scan the file",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "scan my photo",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "pick a file named",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "pick /etc/passwd",
+    "reason": "safety"
+  },
+  {
+    "text": "pick ../secret",
+    "reason": "safety"
+  },
+  {
+    "text": "pick a/b",
+    "reason": "safety"
+  },
+  {
+    "text": "pick a file named ../secret",
+    "reason": "safety"
+  },
+  {
+    "text": "pick a file named /etc/x",
+    "reason": "safety"
   }
 ]

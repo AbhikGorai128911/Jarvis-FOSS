@@ -4179,5 +4179,668 @@
         "termux-telephony-deviceinfo"
       ]
     ]
+  },
+  {
+    "text": "turn wake lock on",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-lock"
+      ]
+    ]
+  },
+  {
+    "text": "turn wake lock off",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-unlock"
+      ]
+    ]
+  },
+  {
+    "text": "turn on the wake lock",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-lock"
+      ]
+    ]
+  },
+  {
+    "text": "turn off wake lock",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-unlock"
+      ]
+    ]
+  },
+  {
+    "text": "enable wake lock",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-lock"
+      ]
+    ]
+  },
+  {
+    "text": "disable wake lock",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-unlock"
+      ]
+    ]
+  },
+  {
+    "text": "keep the phone awake",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-lock"
+      ]
+    ]
+  },
+  {
+    "text": "keep screen on",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-lock"
+      ]
+    ]
+  },
+  {
+    "text": "let the phone sleep",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-unlock"
+      ]
+    ]
+  },
+  {
+    "text": "put the phone to sleep",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-unlock"
+      ]
+    ]
+  },
+  {
+    "text": "acquire wake lock",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-lock"
+      ]
+    ]
+  },
+  {
+    "text": "release wake lock",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-unlock"
+      ]
+    ]
+  },
+  {
+    "text": "set wake lock on",
+    "intent": "wake.set",
+    "argv": [
+      [
+        "termux-wake-lock"
+      ]
+    ]
+  },
+  {
+    "text": "turn wifi on",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "true"
+      ]
+    ]
+  },
+  {
+    "text": "turn wifi off",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "false"
+      ]
+    ]
+  },
+  {
+    "text": "turn on the wifi",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "true"
+      ]
+    ]
+  },
+  {
+    "text": "turn off my wifi",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "false"
+      ]
+    ]
+  },
+  {
+    "text": "enable wifi",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "true"
+      ]
+    ]
+  },
+  {
+    "text": "disable wifi",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "false"
+      ]
+    ]
+  },
+  {
+    "text": "switch wifi off",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "false"
+      ]
+    ]
+  },
+  {
+    "text": "set wifi on",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "true"
+      ]
+    ]
+  },
+  {
+    "text": "start wifi",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "true"
+      ]
+    ]
+  },
+  {
+    "text": "stop wifi",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "false"
+      ]
+    ]
+  },
+  {
+    "text": "turn my wifi on",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "true"
+      ]
+    ]
+  },
+  {
+    "text": "deactivate wireless",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "false"
+      ]
+    ]
+  },
+  {
+    "text": "wifi disable",
+    "intent": "wifi.set",
+    "argv": [
+      [
+        "termux-wifi-enable",
+        "false"
+      ]
+    ]
+  },
+  {
+    "text": "verify my fingerprint",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "check my fingerprint",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "confirm my fingerprint",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "scan my fingerprint",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "scan the fingerprint sensor",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "fingerprint auth",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "fingerprint verification",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "fingerprint scan",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "unlock with fingerprint",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "authenticate with my fingerprint",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "use my fingerprint to unlock",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "verify my identity with fingerprint",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "authenticate me",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "verify myself",
+    "intent": "fingerprint.auth",
+    "argv": [
+      [
+        "termux-fingerprint"
+      ]
+    ]
+  },
+  {
+    "text": "scan the file README.md",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "scan a file at tests/data/phrases.json",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "tests/data/phrases.json"
+      ]
+    ]
+  },
+  {
+    "text": "scan for README.md",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "rescan README.md",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "rescan the file tests/data/must_not.json",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "tests/data/must_not.json"
+      ]
+    ]
+  },
+  {
+    "text": "index README.md",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "add README.md to my media library",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "include tests/data/phrases.json in the media scanner",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "tests/data/phrases.json"
+      ]
+    ]
+  },
+  {
+    "text": "register the file README.md into my media index",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "update my media library with tests/data/must_not.json",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "tests/data/must_not.json"
+      ]
+    ]
+  },
+  {
+    "text": "refresh the media scanner for README.md",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "reindex media with pyproject.toml",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "pyproject.toml"
+      ]
+    ]
+  },
+  {
+    "text": "scan the file \"README.md\"",
+    "intent": "file.scan",
+    "argv": [
+      [
+        "termux-media-scan",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "pick a file",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "choose a file",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "select a photo",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "grab a document",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "import a file",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "browse for a file",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "let me pick a file",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "pick something from my phone",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "choose a file from my device",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "pick a file now",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "pick up a file",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "get me a file",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "let me choose something from my device",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "pick a file named notes.txt",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "choose a document called report.pdf",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
+  },
+  {
+    "text": "select a file named \"my notes.txt\"",
+    "intent": "file.pick",
+    "argv": [
+      [
+        "termux-storage-get",
+        "<PICK_PATH>"
+      ]
+    ]
   }
 ]

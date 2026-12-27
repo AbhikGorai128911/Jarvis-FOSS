@@ -37,6 +37,11 @@ class FakePlatform(Platform):
         self._raise_on_wifi = raise_on_wifi
         self._raise_on_location = raise_on_location
         self.torch_calls: list[bool] = []
+        self.wake_calls: list[bool] = []
+        self.wifi_set_calls: list[bool] = []
+        self.fingerprint_calls = 0
+        self.scan_file_calls: list[str] = []
+        self.pick_file_calls: list[str | None] = []
         self.battery_calls = 0
         self.clipboard_text: str = ""
         self.volume_set_calls: list[tuple[str, int]] = []
@@ -144,6 +149,40 @@ class FakePlatform(Platform):
         if self._raise_on_wifi is not None:
             raise self._raise_on_wifi
         return "SSID: MyNetwork\nSignal: -65 dBm\nFrequency: 2412 MHz"
+
+    async def set_wifi(self, enabled: bool) -> dict:
+        if self._raise_on_wifi is not None:
+            raise self._raise_on_wifi
+        self.wifi_set_calls.append(enabled)
+        return {"enabled": enabled}
+
+    # --- wake lock ---
+    async def set_wake_lock(self, enabled: bool) -> dict:
+        self.wake_calls.append(enabled)
+        return {"enabled": enabled}
+
+    # --- fingerprint ---
+    async def fingerprint(self) -> dict:
+        self.fingerprint_calls += 1
+        return {
+            "errors": [],
+            "failed_attempts": 0,
+            "auth_result": "AUTH_RESULT_SUCCESS",
+        }
+
+    # --- media scan ---
+    async def scan_file(self, file_path: str) -> dict:
+        self.scan_file_calls.append(file_path)
+        return {
+            "path": file_path,
+            "output": "Finished scanning 1 file(s)",
+        }
+
+    # --- file picker ---
+    async def pick_file(self, name: str | None = None) -> dict:
+        self.pick_file_calls.append(name)
+        filename = name or "picked_20260101-000000"
+        return {"path": f"/home/user/jarvis-media/{filename}"}
 
     # --- read-only info ---
     async def get_camera_info(self) -> dict:

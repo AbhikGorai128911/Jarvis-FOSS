@@ -114,6 +114,19 @@ def format_parse_error(exc: Any) -> str:
         return "Usage: battery"
     if kind == "torch_usage":
         return "Usage: torch on | torch off"
+    if kind == "wake_usage":
+        return "Usage: wake on | wake off"
+    if kind == "fingerprint_usage":
+        return "Usage: fingerprint"
+    if kind == "scan_usage":
+        return "Usage: scan <file>"
+    if kind == "pick_usage":
+        return "Usage: pick [name]"
+    if kind == "pick_invalid_name":
+        return (
+            f"Invalid pick name '{ctx.get('name', '')}': "
+            "must not contain '/' or '..'."
+        )
     if kind == "photo_usage":
         return "Usage: photo front | photo back"
     if kind == "record_usage":
@@ -160,6 +173,14 @@ def format_parse_error(exc: Any) -> str:
         return "I can't check the media state."
     if kind == "query_listen":
         return "I can't check the listening state."
+    if kind == "query_wake":
+        return "I can't check the wake lock state."
+    if kind == "query_fingerprint":
+        return "I can't check the fingerprint state."
+    if kind == "query_scan":
+        return "I can't check the scan state."
+    if kind == "query_pick":
+        return "I can't check the file picker state."
     if kind == "percent_range":
         return (
             f"Percentage {ctx.get('value', 0)} must be between 0 and 100."
@@ -227,6 +248,10 @@ def format_platform_error(exc: Any) -> str:
         return f"Invalid record action: {details.get('action', '')}"
     if kind == "file_not_found":
         return f"File not found: {details.get('path', '')}"
+    if kind == "fingerprint_failed":
+        return "failed or cancelled"
+    if kind == "pick_timeout":
+        return "No file picked."
     if kind == "unexpected":
         return f"Recording error: {details.get('detail', '')}"
     raw = getattr(exc, "raw_message", None)
@@ -554,6 +579,32 @@ def render_response(response: Response) -> str:
         rssi = info.get("rssi", "unknown")
         freq = info.get("frequency_mhz", "unknown")
         return f"Wi-Fi: {ssid}  signal {rssi} dBm  {freq} MHz"
+
+    if intent == "wifi.set":
+        info = _as_dict(data)
+        enabled = bool(info.get("enabled", False))
+        return f"Wi-Fi turned {'ON' if enabled else 'OFF'}."
+
+    if intent == "wake.set":
+        info = _as_dict(data)
+        enabled = bool(info.get("enabled", False))
+        return f"Wake lock {'enabled' if enabled else 'disabled'}."
+
+    if intent == "fingerprint.auth":
+        return "Fingerprint verified."
+
+    if intent == "file.scan":
+        info = _as_dict(data)
+        output = str(info.get("output", "")).strip()
+        if output:
+            return output
+        path = info.get("path")
+        return f"Scanned: {path}" if path else "Scan complete."
+
+    if intent == "file.pick":
+        info = _as_dict(data)
+        path = info.get("path", data if isinstance(data, str) else "")
+        return f"File picked: {path}"
 
     if intent == "camera.info":
         return _render_cameras(data)
