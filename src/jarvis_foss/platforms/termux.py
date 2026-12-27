@@ -69,19 +69,26 @@ class TermuxPlatform(Platform):
     def _ensure_tools_available(self) -> None:
         if self._missing_tools:
             raise MissingTermuxAPIError(
-                "Termux:API tooling is not available on this device.\n"
-                "Install both:\n"
-                "  1. The Termux:API Android app (from F-Droid or GitHub), and\n"
-                "  2. The termux-api package inside Termux: pkg install termux-api\n\n"
-                f"Missing binaries: {', '.join(self._missing_tools)}"
+                code="tool_missing",
+                details={
+                    "kind": "missing_tools",
+                    "missing": list(self._missing_tools),
+                },
             )
+
+    @staticmethod
+    def _error_code_for_detail(detail: str) -> str:
+        lowered = detail.lower()
+        if "permission" in lowered or "denied" in lowered:
+            return "permission_missing"
+        return "failed"
 
     async def _run(
         self,
         *args: str,
         timeout: float = TIMEOUT_SECONDS,
         expect_json: bool = True,
-    ) -> dict[str, Any] | str:
+    ) -> Any:
         self._ensure_tools_available()
 
         proc = await asyncio.create_subprocess_exec(
@@ -99,11 +106,12 @@ class TermuxPlatform(Platform):
             await proc.wait()
             missing = " ".join(args)
             raise MissingTermuxAPIError(
-                f"Termux:API command timed out after {timeout:.0f}s: {missing}\n"
-                "Check BOTH:\n"
-                "  1. The termux-api package is installed (pkg install termux-api), and\n"
-                "  2. The Termux:API Android app is running/enabled.\n\n"
-                "If this keeps happening, open Termux:API once and grant it permission."
+                code="timeout",
+                details={
+                    "kind": "timeout",
+                    "timeout": timeout,
+                    "command": missing,
+                },
             )
 
         if proc.returncode != 0:
@@ -111,7 +119,13 @@ class TermuxPlatform(Platform):
                 errors="replace"
             ).strip()
             raise PlatformError(
-                f"Termux:API command failed ({proc.returncode}): {args[0]}\n{detail}"
+                code=self._error_code_for_detail(detail),
+                details={
+                    "kind": "command_failed",
+                    "returncode": proc.returncode,
+                    "command": args[0],
+                    "detail": detail,
+                },
             )
 
         text = stdout.decode(errors="replace").strip()
@@ -120,11 +134,22 @@ class TermuxPlatform(Platform):
                 data = json.loads(text) if text else {}
             except json.JSONDecodeError:
                 raise PlatformError(
-                    f"Termux:API returned invalid JSON from {args[0]}: {text!r}"
+                    code="failed",
+                    details={
+                        "kind": "invalid_json",
+                        "command": args[0],
+                        "text": text,
+                    },
                 )
             if isinstance(data, dict) and "error" in data:
+                error_text = str(data["error"])
                 raise PlatformError(
-                    f"Termux:API error from {args[0]}: {data['error']}"
+                    code=self._error_code_for_detail(error_text),
+                    details={
+                        "kind": "json_error",
+                        "command": args[0],
+                        "error": data["error"],
+                    },
                 )
             return data
         return text
@@ -139,64 +164,75 @@ class TermuxPlatform(Platform):
             health=str(data.get("health", "UNKNOWN")),
         )
 
-    async def set_torch(self, enabled: bool) -> None:
+    async def set_torch(self, enabled: bool) -> dict:
         await self._run("termux-torch", "on" if enabled else "off")
+        return {"enabled": enabled}
 
     # --- clip ---
-    async def get_clipboard(self) -> str:
+    async def get_clipboard(self) -> dict:
         result = await self._run("termux-clipboard-get", expect_json=False)
         assert isinstance(result, str)
-        return result
+        return {"text": result}
 
-    async def set_clipboard(self, text: str) -> None:
+    async def set_clipboard(self, text: str) -> dict:
         await self._run("termux-clipboard-set", *text.split())
+        return {}
 
     # --- volume ---
-    async def get_volume(self) -> str:
+    async def get_volume(self) -> dict:
         data = await self._run("termux-volume", expect_json=True)
         # data is a list of {"stream": ..., "volume": ..., "max_volume": ...}
-        lines = []
+        streams = []
         for entry in data:
             stream = entry.get("stream", "?").lower()
             vol = entry.get("volume", 0)
             max_vol = entry.get("max_volume", 15)
-            lines.append(f"{stream}: {vol}/{max_vol}")
-        return "\n".join(lines)
+            streams.append(
+                {"stream": stream, "volume": vol, "max_volume": max_vol}
+            )
+        return {"streams": streams}
 
-    async def set_volume(self, stream: str, level: int) -> None:
+    async def set_volume(self, stream: str, level: int) -> dict:
         await self._run("termux-volume", stream, str(level))
+        return {"stream": stream, "level": level}
 
     # --- brightness ---
-    async def set_brightness(self, level: int) -> None:
+    async def set_brightness(self, level: int) -> dict:
         await self._run("termux-brightness", str(level))
+        return {"level": level}
 
     # --- vibrate ---
-    async def vibrate(self, seconds: int = 1) -> None:
+    async def vibrate(self, seconds: int = 1) -> dict:
         await self._run("termux-vibrate", "-d", str(seconds * 1000))
+        return {"seconds": seconds}
 
     # --- toast ---
-    async def toast(self, text: str) -> None:
+    async def toast(self, text: str) -> dict:
         await self._run("termux-toast", *text.split())
+        return {}
 
     # --- notify ---
-    async def notify(self, text: str) -> None:
+    async def notify(self, text: str) -> dict:
         await self._run("termux-notification", "--content", text)
+        return {}
 
     # --- say (slow) ---
-    async def speak(self, text: str) -> None:
+    async def speak(self, text: str) -> dict:
         await self._run("termux-tts-speak", *text.split(), timeout=_SLOW_TIMEOUTS["termux-tts-speak"])
+        return {}
 
     # --- wifi ---
-    async def get_wifi(self) -> str:
+    async def get_wifi(self) -> dict:
         data = await self._run("termux-wifi-connectioninfo")
         assert isinstance(data, dict)
-        ssid = data.get("ssid", "unknown")
-        rssi = data.get("rssi", "unknown")
-        freq = data.get("frequency_mhz", "unknown")
-        return f"Wi-Fi: {ssid}  signal {rssi} dBm  {freq} MHz"
+        return {
+            "ssid": data.get("ssid", "unknown"),
+            "rssi": data.get("rssi", "unknown"),
+            "frequency_mhz": data.get("frequency_mhz", "unknown"),
+        }
 
     # --- location (slow) ---
-    async def get_location(self) -> str:
+    async def get_location(self) -> dict:
         data = await self._run(
             "termux-location",
             "-p",
@@ -221,28 +257,29 @@ class TermuxPlatform(Platform):
             if acc_value is not None and acc_value != "?"
             else "?"
         )
-        return (
-            f"Latitude: {lat}\n"
-            f"Longitude: {lon}\n"
-            f"Altitude: {alt} m\n"
-            f"Accuracy: ±{acc} m"
-        )
+        return {
+            "latitude": lat,
+            "longitude": lon,
+            "altitude": alt,
+            "accuracy": acc,
+        }
 
     # --- photo ---
-    async def take_photo(self, camera: str) -> str:
+    async def take_photo(self, camera: str) -> dict:
         os.makedirs(_MEDIA_ROOT, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         out_file = os.path.join(_MEDIA_ROOT, f"photo_{timestamp}.jpg")
         # Map camera name to ID: back -> 0, front -> 1
         cam_id = "0" if camera == "back" else "1"
-        # Show "Taking photo..." and use 30s timeout
-        TakingPhoto = "Taking photo..."
         # Run with 30s timeout for slow camera operation
-        text = await self._run("termux-camera-photo", "-c", cam_id, out_file, expect_json=False, timeout=30.0)
+        await self._run("termux-camera-photo", "-c", cam_id, out_file, expect_json=False, timeout=30.0)
         # Verify file exists and isn't empty
         if not os.path.isfile(out_file) or os.path.getsize(out_file) == 0:
-            raise PlatformError(f"Photo saved to {out_file} but file is empty or missing")
-        return out_file
+            raise PlatformError(
+                code="failed",
+                details={"kind": "photo_empty", "path": out_file},
+            )
+        return {"path": out_file}
 
     # --- record audio ---
     @property
@@ -267,8 +304,8 @@ class TermuxPlatform(Platform):
         finally:
             self._recording_file = None
 
-    async def record_audio(self, action: str) -> str:
-        """Start or stop recording and return a short user-facing message."""
+    async def record_audio(self, action: str) -> dict:
+        """Start or stop recording and return structured recording data."""
         if action == "start":
             os.makedirs(_MEDIA_ROOT, exist_ok=True)
             timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -293,7 +330,7 @@ class TermuxPlatform(Platform):
                 expect_json=False,
             )
             self._recording_file = out_file
-            return f"Recording started: {out_file}"
+            return {"status": "started", "path": out_file}
 
         if action == "stop":
             # Stop recording, then confirm the state with -i.
@@ -308,17 +345,21 @@ class TermuxPlatform(Platform):
                 else False
             )
             if is_recording:
-                raise PlatformError("Recording stop failed: recording still active")
+                raise PlatformError(
+                    code="failed",
+                    details={"kind": "record_still_active"},
+                )
             saved_file = self._recording_file
             self._recording_file = None
-            if saved_file is None:
-                return "Recording stopped."
-            return f"Recording saved: {saved_file}"
+            return {"status": "stopped", "path": saved_file}
 
-        raise PlatformError(f"Invalid record action: {action}")
+        raise PlatformError(
+            code="invalid_argument",
+            details={"kind": "invalid_record_action", "action": action},
+        )
 
     # --- media pause/resume/stop ---
-    async def media_pause_resume_stop(self, action: str) -> str:
+    async def media_pause_resume_stop(self, action: str) -> dict:
         # termux-media-player commands: pause, play, stop (resume is not a cmd, use play)
         # Output is plain text, not JSON
         if action == "resume":
@@ -328,15 +369,16 @@ class TermuxPlatform(Platform):
             text = await self._run("termux-media-player", action, expect_json=False)
         # Return the plain text output
         # e.g. "No track to pause", "Paused playback", "Stopped playback"
-        return text.strip() if text else ""
+        output = text.strip() if text else ""
+        return {"action": action, "output": output}
 
     # --- play media ---
-    async def play_media(self, file_path: str, action: str) -> None:
+    async def play_media(self, file_path: str, action: str) -> dict:
         # termux-media-player outputs plain text, not JSON.
         if action != "play":
             # pause, resume, stop - no file argument needed
             await self._run("termux-media-player", action, expect_json=False)
-            return
+            return {"status": "ready"}
 
         # If the path exists as-is, use it.
         # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
@@ -360,23 +402,26 @@ class TermuxPlatform(Platform):
 
         # Check if the resolved path exists
         if not os.path.exists(clean_path):
-            # File not found - raise PlatformError which router will show as "File not found"
-            raise PlatformError(f"File not found: {file_path}")
+            raise PlatformError(
+                code="not_found",
+                details={"kind": "file_not_found", "path": file_path},
+            )
 
         await self._run("termux-media-player", "play", clean_path, expect_json=False)
+        return {"status": "ready"}
 
     # --- speech to text (slow) ---
-    async def speech_to_text(self) -> str:
+    async def speech_to_text(self) -> dict:
         # termux-speech-to-text runs and outputs text to stdout
         result = await self._run(
             "termux-speech-to-text", expect_json=False,
             timeout=_SLOW_TIMEOUTS["termux-speech-to-text"],
         )
         assert isinstance(result, str)
-        return result.strip()
+        return {"text": result.strip()}
 
     # --- share file ---
-    async def share_file(self, file_path: str) -> None:
+    async def share_file(self, file_path: str) -> dict:
         # termux-share takes the file as a positional argument, no -f flag
         # If the path exists as-is, use it.
         # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
@@ -405,9 +450,10 @@ class TermuxPlatform(Platform):
             # Expand ~ again after quote removal
             clean_path = os.path.expanduser(clean_path)
         await self._run("termux-share", clean_path, expect_json=False)
+        return {}
 
     # --- open file ---
-    async def open_file(self, file_path: str) -> None:
+    async def open_file(self, file_path: str) -> dict:
         # termux-open may require "Allow external apps" permission
         # If the path exists as-is, use it.
         # Otherwise, remove matching quotes around path parts (shell-style), then expand "~".
@@ -429,19 +475,22 @@ class TermuxPlatform(Platform):
             clean_path = os.sep.join(cleaned_parts)
             clean_path = os.path.expanduser(clean_path)
         await self._run("termux-open", clean_path, expect_json=False)
+        return {"path": clean_path}
 
     # --- dialog ---
-    async def show_dialog(self, question: str) -> str:
+    async def show_dialog(self, question: str) -> dict:
         # termux-dialog returns JSON: {"code": -1, "text": "user input"} or {"code": 0, "text": "user input"}
         # code -1 means cancelled, 0 means success
         result = await self._run("termux-dialog", "-t", question, expect_json=True)
         # result is a dict like {"code": -1, "text": ""} or {"code": 0, "text": "answer"}
         if isinstance(result, dict) and "code" in result and "text" in result:
             if result["code"] == -1 or result["code"] is None:
-                return "Cancelled"
-            return result["text"].strip()
+                return {"cancelled": True, "text": ""}
+            return {"cancelled": False, "text": result["text"].strip()}
         # Fallback: return raw text if not JSON
-        return result.strip() if isinstance(result, str) else "Cancelled"
+        if isinstance(result, str):
+            return {"cancelled": False, "text": result.strip()}
+        return {"cancelled": True, "text": ""}
 
     @staticmethod
     def _to_float(value: Any) -> float | None:

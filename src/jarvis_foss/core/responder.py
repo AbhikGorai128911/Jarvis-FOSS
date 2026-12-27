@@ -1,0 +1,407 @@
+"""Single place for all user-facing wording (responses and errors).
+
+Pure standard library; no Termux or Textual imports.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from jarvis_foss.core.envelope import ERROR_CODES, Response
+from jarvis_foss.core.parser import VOLUME_STREAMS
+
+
+# ---------------------------------------------------------------------------
+# Parse errors
+# ---------------------------------------------------------------------------
+
+def format_parse_error(exc: Any) -> str:
+    """Return the exact legacy wording for a ParseError."""
+    ctx = getattr(exc, "context", {}) or {}
+    kind = ctx.get("kind")
+
+    if kind == "empty":
+        return "Empty command. Type /help to see available commands."
+    if kind == "unknown_command":
+        return (
+            f"Unknown command: '{ctx.get('command', '')}'. "
+            "Type /help to see available commands."
+        )
+    if kind == "clip_usage":
+        return "Usage: clip get | clip set <text>"
+    if kind == "clip_get_usage":
+        return "Usage: clip get"
+    if kind == "clip_set_usage":
+        return "Usage: clip set <text>"
+    if kind == "volume_usage":
+        return "Usage: volume <stream> <level>"
+    if kind == "invalid_volume_level":
+        return (
+            f"Invalid volume level '{ctx.get('value', '')}'. "
+            "Must be an integer."
+        )
+    if kind == "volume_negative":
+        return f"Volume level {ctx.get('level', 0)} must be >= 0."
+    if kind == "invalid_stream":
+        return (
+            f"Invalid stream '{ctx.get('stream', '')}'. Valid streams: "
+            + ", ".join(VOLUME_STREAMS)
+        )
+    if kind == "brightness_usage":
+        return "Usage: brightness <0-255>"
+    if kind == "invalid_brightness":
+        return f"Invalid brightness '{ctx.get('value', '')}'. Must be 0-255."
+    if kind == "brightness_range":
+        return (
+            f"Brightness {ctx.get('level', 0)} must be between 0 and 255."
+        )
+    if kind == "usage_command":
+        return f"Usage: {ctx.get('command', '')}"
+    if kind == "vibrate_usage":
+        return "Usage: vibrate [seconds]"
+    if kind == "invalid_vibrate":
+        return (
+            f"Invalid vibrate duration '{ctx.get('value', '')}'. "
+            "Must be 1-10 seconds."
+        )
+    if kind == "vibrate_range":
+        return (
+            f"Vibrate duration {ctx.get('seconds', 0)} "
+            "must be between 1 and 10 seconds."
+        )
+    if kind == "usage_text":
+        return f"Usage: {ctx.get('command', '')} <text>"
+    if kind == "battery_usage":
+        return "Usage: battery"
+    if kind == "torch_usage":
+        return "Usage: torch on | torch off"
+    if kind == "photo_usage":
+        return "Usage: photo front | photo back"
+    if kind == "record_usage":
+        return "Usage: record start | record stop"
+    if kind == "play_usage":
+        return "Usage: play <file>"
+    if kind == "play_reserved":
+        return (
+            "Usage: play <file> | media pause | media resume | media stop"
+        )
+    if kind == "media_usage":
+        return "Usage: media pause | media resume | media stop"
+    if kind == "media_extra":
+        return f"Usage: media {ctx.get('sub', '')} (no file needed)"
+    if kind == "listen_usage":
+        return "Usage: listen"
+    if kind == "share_usage":
+        return "Usage: share <file>"
+    if kind == "open_usage":
+        return "Usage: open <file>"
+    if kind == "dialog_usage":
+        return "Usage: dialog <question>"
+    return str(getattr(exc, "details", None) or getattr(exc, "raw_message", "") or exc)
+
+
+# ---------------------------------------------------------------------------
+# Platform errors
+# ---------------------------------------------------------------------------
+
+def format_platform_error(exc: Any) -> str:
+    """Return the exact legacy wording for a PlatformError."""
+    details = getattr(exc, "details", None)
+    details = details if isinstance(details, dict) else {}
+    kind = details.get("kind")
+
+    if kind == "missing_tools":
+        missing = details.get("missing", [])
+        return (
+            "Termux:API tooling is not available on this device.\n"
+            "Install both:\n"
+            "  1. The Termux:API Android app (from F-Droid or GitHub), and\n"
+            "  2. The termux-api package inside Termux: pkg install termux-api\n\n"
+            f"Missing binaries: {', '.join(str(x) for x in missing)}"
+        )
+    if kind == "timeout":
+        timeout = details.get("timeout", 10.0)
+        command = details.get("command", "")
+        return (
+            f"Termux:API command timed out after {timeout:.0f}s: {command}\n"
+            "Check BOTH:\n"
+            "  1. The termux-api package is installed (pkg install termux-api), and\n"
+            "  2. The Termux:API Android app is running/enabled.\n\n"
+            "If this keeps happening, open Termux:API once and grant it permission."
+        )
+    if kind == "command_failed":
+        return (
+            f"Termux:API command failed ({details.get('returncode', 0)}): "
+            f"{details.get('command', '')}\n{details.get('detail', '')}"
+        )
+    if kind == "invalid_json":
+        return (
+            f"Termux:API returned invalid JSON from "
+            f"{details.get('command', '')}: {details.get('text', '')!r}"
+        )
+    if kind == "json_error":
+        return (
+            f"Termux:API error from {details.get('command', '')}: "
+            f"{details.get('error', '')}"
+        )
+    if kind == "photo_empty":
+        return (
+            f"Photo saved to {details.get('path', '')} "
+            "but file is empty or missing"
+        )
+    if kind == "record_still_active":
+        return "Recording stop failed: recording still active"
+    if kind == "invalid_record_action":
+        return f"Invalid record action: {details.get('action', '')}"
+    if kind == "file_not_found":
+        return f"File not found: {details.get('path', '')}"
+    if kind == "unexpected":
+        return f"Recording error: {details.get('detail', '')}"
+    raw = getattr(exc, "raw_message", None)
+    if raw is not None:
+        return str(raw)
+    message = getattr(exc, "message", None)
+    if message is not None:
+        return str(message)
+    return ""
+
+
+def build_platform_error(exc: Any) -> dict[str, Any]:
+    code = getattr(exc, "code", "failed")
+    if code not in ERROR_CODES:
+        code = "failed"
+    hint = getattr(exc, "hint", None)
+    return {
+        "code": code,
+        "message": format_platform_error(exc),
+        "hint": hint,
+    }
+
+
+def build_parse_error(exc: Any) -> dict[str, Any]:
+    code = getattr(exc, "code", "invalid_argument")
+    if code not in ERROR_CODES:
+        code = "invalid_argument"
+    return {
+        "code": code,
+        "message": format_parse_error(exc),
+        "hint": None,
+    }
+
+
+def build_error(code: str, message: str, hint: str | None = None) -> dict[str, Any]:
+    if code not in ERROR_CODES:
+        code = "failed"
+    return {"code": code, "message": message, "hint": hint}
+
+
+def build_invalid_request_error(reason: str) -> dict[str, Any]:
+    return build_error("unknown_request", f"Invalid request: {reason}")
+
+
+def build_unexpected_error(intent: str, exc: Exception) -> dict[str, Any]:
+    if intent.startswith("record."):
+        return build_error("failed", f"Recording error: {exc}")
+    return build_error("failed", str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Success responses
+# ---------------------------------------------------------------------------
+
+def _as_dict(data: Any) -> dict[str, Any]:
+    if isinstance(data, dict):
+        return data
+    try:
+        from dataclasses import asdict, is_dataclass
+
+        if is_dataclass(data) and not isinstance(data, type):
+            return asdict(data)
+    except Exception:
+        pass
+    return {}
+
+
+def _battery_detail(data: Any) -> str:
+    if isinstance(data, dict):
+        info = data
+    else:
+        info = _as_dict(data)
+    percentage = info.get("percentage", 0)
+    status = info.get("status", "UNKNOWN")
+    parts = [f"Battery: {percentage}% ({status})"]
+    temperature = info.get("temperature")
+    if temperature is not None:
+        parts.append(f"Temp: {float(temperature):.1f}°C")
+    health = info.get("health")
+    if health:
+        parts.append(f"Health: {health}")
+    return " | ".join(parts)
+
+
+def render_response(response: Response) -> str:
+    """Render a Response to the exact text shown to the user."""
+    if not response.ok:
+        err = response.error or {}
+        message = str(err.get("message", ""))
+        hint = err.get("hint")
+        if hint:
+            return f"{message}\n{hint}"
+        return message
+
+    intent = response.intent
+    data = response.data
+
+    if intent == "battery.get":
+        return _battery_detail(data)
+
+    if intent == "torch.set":
+        info = _as_dict(data)
+        enabled = bool(info.get("enabled", False))
+        return f"Torch turned {'ON' if enabled else 'OFF'}."
+
+    if intent == "clipboard.get":
+        if isinstance(data, dict):
+            text = data.get("text", "")
+        else:
+            text = data if data is not None else ""
+        return f"Clipboard: {text}"
+
+    if intent == "clipboard.set":
+        return "Clipboard set."
+
+    if intent == "volume.get":
+        if isinstance(data, dict):
+            entries = data.get("streams", [])
+        else:
+            entries = data
+        if not isinstance(entries, (list, tuple)):
+            return str(entries)
+        lines = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                lines.append(str(entry))
+                continue
+            stream = str(entry.get("stream", "?")).lower()
+            vol = entry.get("volume", 0)
+            max_vol = entry.get("max_volume", 15)
+            lines.append(f"{stream}: {vol}/{max_vol}")
+        return "\n".join(lines)
+
+    if intent == "volume.set":
+        info = _as_dict(data)
+        stream = info.get("stream", "")
+        level = info.get("level", 0)
+        return f"Volume {stream} set to {level}."
+
+    if intent == "brightness.set":
+        info = _as_dict(data)
+        return f"Brightness set to {info.get('level', 0)}."
+
+    if intent == "vibrate":
+        info = _as_dict(data)
+        return f"Device vibrated for {info.get('seconds', 1)}s."
+
+    if intent == "toast.show":
+        return "Toast shown."
+
+    if intent == "notification.show":
+        return "Notification shown."
+
+    if intent == "speech.say":
+        return "Spoken."
+
+    if intent == "speech.listen":
+        if isinstance(data, dict):
+            text = data.get("text", "")
+        else:
+            text = data if data is not None else ""
+        return f"Heard: {text}"
+
+    if intent == "wifi.get":
+        if isinstance(data, str):
+            return data
+        info = _as_dict(data)
+        ssid = info.get("ssid", "unknown")
+        rssi = info.get("rssi", "unknown")
+        freq = info.get("frequency_mhz", "unknown")
+        return f"Wi-Fi: {ssid}  signal {rssi} dBm  {freq} MHz"
+
+    if intent == "location.get":
+        if isinstance(data, str):
+            return data
+        info = _as_dict(data)
+        lat = info.get("latitude", "?")
+        lon = info.get("longitude", "?")
+        alt = info.get("altitude", "?")
+        acc = info.get("accuracy", "?")
+        return (
+            f"Latitude: {lat}\n"
+            f"Longitude: {lon}\n"
+            f"Altitude: {alt} m\n"
+            f"Accuracy: ±{acc} m"
+        )
+
+    if intent == "photo.take":
+        info = _as_dict(data)
+        path = info.get("path", data if isinstance(data, str) else "")
+        return f"Photo saved: {path}"
+
+    if intent == "record.start":
+        if isinstance(data, str):
+            return data
+        info = _as_dict(data)
+        return f"Recording started: {info.get('path', '')}"
+
+    if intent == "record.stop":
+        if isinstance(data, str):
+            return data
+        info = _as_dict(data)
+        path = info.get("path")
+        if path is None:
+            return "Recording stopped."
+        return f"Recording saved: {path}"
+
+    if intent == "media.play":
+        info = _as_dict(data)
+        output = info.get("output")
+        if output and not str(output).startswith("Error"):
+            return f"Playback: {str(output).strip()}"
+        return "Playback ready."
+
+    if intent in ("media.pause", "media.resume", "media.stop"):
+        if isinstance(data, dict):
+            output = data.get("output", "")
+        else:
+            output = data if data is not None else ""
+        return f"Media: {str(output).strip()}"
+
+    if intent == "file.share":
+        return "File shared."
+
+    if intent == "file.open":
+        return "File opened."
+
+    if intent == "dialog.ask":
+        if isinstance(data, dict):
+            if data.get("cancelled"):
+                response_text = "Cancelled"
+            else:
+                response_text = data.get("text", "")
+        else:
+            response_text = data if data is not None else "Cancelled"
+        return f"Dialog: {response_text}"
+
+    return str(data) if data is not None else ""
+
+
+__all__ = [
+    "format_parse_error",
+    "format_platform_error",
+    "build_parse_error",
+    "build_platform_error",
+    "build_error",
+    "build_invalid_request_error",
+    "build_unexpected_error",
+    "render_response",
+]

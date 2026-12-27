@@ -135,7 +135,7 @@ class MainScreen(Screen):
             output.scroll_end()
             return
 
-        result = await self._router.execute(raw)
+        result = await self._router.execute_raw(raw)
         if result.action == "clear":
             output.clear()
             self._show_home()

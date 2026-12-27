@@ -1,10 +1,14 @@
-"""Strict v0.1 backend command parser (pure stdlib, no Termux or UI imports).
+"""Strict backend command parser producing validated Request envelopes.
 
-Only backend commands live here. App commands (/help, /clear, /exit) are
-handled by the TUI itself and never reach this module.
+Pure stdlib, no Termux or UI imports. App commands (/help, /clear, /exit) are
+handled by the TUI and never reach this module.
 """
 
-from jarvis_foss.core.models import ParsedCommand
+from __future__ import annotations
+
+from typing import Any
+
+from jarvis_foss.core.envelope import Request
 
 SUPPORTED_COMMANDS = (
     "battery",
@@ -42,31 +46,44 @@ VOLUME_STREAM_ALIASES = {"media": "music"}
 
 
 class ParseError(ValueError):
-    """Raised when user input cannot be parsed as a valid v0.1 backend command."""
+    """Raised when user input cannot be parsed as a valid backend command."""
+
+    def __init__(
+        self,
+        code: str,
+        context: dict[str, Any] | None = None,
+    ) -> None:
+        self.code = code
+        self.context = context or {}
+        super().__init__(self._fallback_message())
+
+    def _fallback_message(self) -> str:
+        return f"Parse error: {self.code}"
+
+    def __str__(self) -> str:
+        from jarvis_foss.core.responder import format_parse_error
+
+        return format_parse_error(self)
 
 
-def parse_command(raw: str) -> ParsedCommand:
-    """Parse raw command text into a ParsedCommand.
+def _request(
+    intent: str,
+    args: dict[str, Any],
+    rule: str,
+    text: str,
+) -> Request:
+    return Request(
+        intent=intent,
+        args=args,
+        source={"text": text, "rule": rule, "match": "exact"},
+    )
 
-    Supported v0.1 backend commands:
-      - battery
-      - torch on | torch off
-      - clip get | clip set <text>
-      - volume | volume <stream> <level>
-      - brightness <0-255>
-      - vibrate
-      - toast <text>
-      - notify <text>
-      - say <text>
-      - wifi
-      - location
 
-    help, clear and exit are no longer backend commands. Typed without a
-    leading ``/`` they are unknown commands.
-    """
+def parse_command(raw: str) -> Request:
+    """Parse raw command text into a validated Request envelope."""
     text = raw.strip()
     if not text:
-        raise ParseError("Empty command. Type /help to see available commands.")
+        raise ParseError("missing_argument", {"kind": "empty"})
 
     parts = text.split()
     name = parts[0].lower()
@@ -74,172 +91,254 @@ def parse_command(raw: str) -> ParsedCommand:
 
     if name not in SUPPORTED_COMMANDS:
         raise ParseError(
-            f"Unknown command: '{parts[0]}'. Type /help to see available commands."
+            "unknown_request",
+            {"kind": "unknown_command", "command": parts[0]},
         )
 
     # --- clip ---
     if name == "clip":
         if len(args) == 0:
-            raise ParseError("Usage: clip get | clip set <text>")
+            raise ParseError("missing_argument", {"kind": "clip_usage"})
         sub = args[0].lower()
         if sub == "get":
             if len(args) != 1:
-                raise ParseError("Usage: clip get")
-            return ParsedCommand(name="clip", args=("get",), raw=text)
+                raise ParseError("invalid_argument", {"kind": "clip_get_usage"})
+            return _request("clipboard.get", {}, "clip.get", text)
         if sub == "set":
             if len(args) < 2:
-                raise ParseError("Usage: clip set <text>")
+                raise ParseError("missing_argument", {"kind": "clip_set_usage"})
             # Preserve the user's original capitalisation in <text>.
             clip_text = " ".join(parts[2:])
-            return ParsedCommand(name="clip", args=("set", clip_text), raw=text)
-        raise ParseError("Usage: clip get | clip set <text>")
+            return _request(
+                "clipboard.set", {"text": clip_text}, "clip.set", text
+            )
+        raise ParseError("invalid_argument", {"kind": "clip_usage"})
 
     # --- volume ---
     if name == "volume":
         if len(args) == 0:
-            return ParsedCommand(name="volume", args=(), raw=text)
+            return _request("volume.get", {}, "volume.get", text)
         if len(args) == 1:
             # volume <level> → defaults to music stream
             try:
                 level = int(args[0])
             except ValueError:
-                raise ParseError(f"Invalid volume level '{args[0]}'. Must be an integer.")
+                raise ParseError(
+                    "invalid_argument",
+                    {"kind": "invalid_volume_level", "value": args[0]},
+                )
             if level < 0:
-                raise ParseError(f"Volume level {level} must be >= 0.")
-            return ParsedCommand(name="volume", args=("music", str(level)), raw=text)
+                raise ParseError(
+                    "invalid_argument",
+                    {"kind": "volume_negative", "level": level},
+                )
+            return _request(
+                "volume.set",
+                {"stream": "music", "level": level},
+                "volume.set",
+                text,
+            )
         if len(args) != 2:
-            raise ParseError("Usage: volume <stream> <level>")
+            raise ParseError("invalid_argument", {"kind": "volume_usage"})
         stream = args[0].lower()
         stream = VOLUME_STREAM_ALIASES.get(stream, stream)
         if stream not in VOLUME_STREAMS:
             raise ParseError(
-                f"Invalid stream '{args[0]}'. Valid streams: "
-                + ", ".join(VOLUME_STREAMS)
+                "invalid_argument",
+                {"kind": "invalid_stream", "stream": args[0]},
             )
         try:
             level = int(args[1])
         except ValueError:
-            raise ParseError(f"Invalid volume level '{args[1]}'. Must be an integer.")
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "invalid_volume_level", "value": args[1]},
+            )
         if level < 0:
-            raise ParseError(f"Volume level {level} must be >= 0.")
-        return ParsedCommand(name="volume", args=(stream, str(level)), raw=text)
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "volume_negative", "level": level},
+            )
+        return _request(
+            "volume.set",
+            {"stream": stream, "level": level},
+            "volume.set",
+            text,
+        )
 
     # --- brightness ---
     if name == "brightness":
         if len(args) != 1:
-            raise ParseError("Usage: brightness <0-255>")
+            code = "missing_argument" if len(args) == 0 else "invalid_argument"
+            raise ParseError(code, {"kind": "brightness_usage"})
         try:
             level = int(args[0])
         except ValueError:
-            raise ParseError(f"Invalid brightness '{args[0]}'. Must be 0-255.")
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "invalid_brightness", "value": args[0]},
+            )
         if not (0 <= level <= 255):
-            raise ParseError(f"Brightness {level} must be between 0 and 255.")
-        return ParsedCommand(name="brightness", args=(str(level),), raw=text)
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "brightness_range", "level": level},
+            )
+        return _request(
+            "brightness.set", {"level": level}, "brightness.set", text
+        )
 
     # --- no-argument commands ---
     if name in ("wifi", "location"):
         if len(args) != 0:
-            raise ParseError(f"Usage: {name}")
-        return ParsedCommand(name=name, args=(), raw=text)
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "usage_command", "command": name},
+            )
+        intent = "wifi.get" if name == "wifi" else "location.get"
+        return _request(intent, {}, intent, text)
 
     # --- vibrate [seconds] ---
     if name == "vibrate":
         if len(args) == 0:
-            return ParsedCommand(name="vibrate", args=(), raw=text)
+            return _request("vibrate", {"seconds": 1}, "vibrate", text)
         if len(args) != 1:
-            raise ParseError("Usage: vibrate [seconds]")
+            raise ParseError("invalid_argument", {"kind": "vibrate_usage"})
         try:
             seconds = int(args[0])
         except ValueError:
-            raise ParseError(f"Invalid vibrate duration '{args[0]}'. Must be 1-10 seconds.")
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "invalid_vibrate", "value": args[0]},
+            )
         if not (1 <= seconds <= 10):
-            raise ParseError(f"Vibrate duration {seconds} must be between 1 and 10 seconds.")
-        return ParsedCommand(name="vibrate", args=(str(seconds),), raw=text)
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "vibrate_range", "seconds": seconds},
+            )
+        return _request("vibrate", {"seconds": seconds}, "vibrate", text)
 
     # --- text commands (capitalisation preserved) ---
     if name in TEXT_COMMANDS:
         if len(args) < 1:
-            raise ParseError(f"Usage: {name} <text>")
+            raise ParseError(
+                "missing_argument",
+                {"kind": "usage_text", "command": name},
+            )
         text_value = " ".join(args)
-        return ParsedCommand(name=name, args=(text_value,), raw=text)
+        intent_map = {
+            "toast": "toast.show",
+            "notify": "notification.show",
+            "say": "speech.say",
+        }
+        intent = intent_map.get(name)
+        if intent is not None:
+            return _request(intent, {"text": text_value}, name, text)
+        # clip is handled above; this branch is unreachable.
+        raise ParseError("unknown_request", {"kind": "unknown_command", "command": name})
 
     # --- battery ---
     if name == "battery":
         if len(args) != 0:
-            raise ParseError("Usage: battery")
-        return ParsedCommand(name="battery", args=(), raw=text)
+            raise ParseError("invalid_argument", {"kind": "battery_usage"})
+        return _request("battery.get", {}, "battery.get", text)
 
     # --- torch ---
     if name == "torch":
         if len(args) != 1 or args[0].lower() not in ("on", "off"):
-            raise ParseError("Usage: torch on | torch off")
-        return ParsedCommand(name="torch", args=(args[0].lower(),), raw=text)
+            code = "missing_argument" if len(args) == 0 else "invalid_argument"
+            raise ParseError(code, {"kind": "torch_usage"})
+        enabled = args[0].lower() == "on"
+        return _request("torch.set", {"enabled": enabled}, "torch.set", text)
 
     # --- photo ---
     if name == "photo":
         if len(args) != 1 or args[0].lower() not in ("front", "back"):
-            raise ParseError("Usage: photo front | photo back")
-        return ParsedCommand(name="photo", args=(args[0].lower(),), raw=text)
+            code = "missing_argument" if len(args) == 0 else "invalid_argument"
+            raise ParseError(code, {"kind": "photo_usage"})
+        camera = args[0].lower()
+        return _request("photo.take", {"camera": camera}, "photo.take", text)
 
     # --- record ---
     if name == "record":
         if len(args) != 1 or args[0].lower() not in ("start", "stop"):
-            raise ParseError("Usage: record start | record stop")
-        return ParsedCommand(name="record", args=(args[0].lower(),), raw=text)
+            code = "missing_argument" if len(args) == 0 else "invalid_argument"
+            raise ParseError(code, {"kind": "record_usage"})
+        action = args[0].lower()
+        intent = "record.start" if action == "start" else "record.stop"
+        return _request(intent, {}, intent, text)
 
     # --- play <file> ---
     if name == "play":
         if len(args) == 0:
-            raise ParseError("Usage: play <file>")
+            raise ParseError("missing_argument", {"kind": "play_usage"})
         # Keep the entire remaining text as the file path (preserves spaces)
-        # args[0] is just the first word; the full path is the joined remaining text
         full_path = " ".join(args)
         # Reject file args that match media command subwords to avoid ambiguity
         if full_path.lower().split()[0] in ("pause", "resume", "stop"):
-            raise ParseError("Usage: play <file> | media pause | media resume | media stop")
-        return ParsedCommand(name="play", args=(full_path,), raw=text)
+            raise ParseError("invalid_argument", {"kind": "play_reserved"})
+        return _request("media.play", {"path": full_path}, "media.play", text)
 
     # --- media pause/resume/stop ---
     if name == "media":
         if len(args) == 0:
-            raise ParseError("Usage: media pause | media resume | media stop")
+            raise ParseError("missing_argument", {"kind": "media_usage"})
         sub = args[0].lower()
         if sub in ("pause", "resume", "stop"):
             if len(args) != 1:
-                raise ParseError(f"Usage: media {sub} (no file needed)")
-            return ParsedCommand(name="media", args=(sub,), raw=text)
-        raise ParseError(f"Usage: media pause | media resume | media stop")
+                raise ParseError(
+                    "invalid_argument",
+                    {"kind": "media_extra", "sub": sub},
+                )
+            return _request(f"media.{sub}", {}, f"media.{sub}", text)
+        raise ParseError("invalid_argument", {"kind": "media_usage"})
 
     # --- listen ---
     if name == "listen":
         if len(args) != 0:
-            raise ParseError("Usage: listen")
-        return ParsedCommand(name="listen", args=(), raw=text)
+            raise ParseError("invalid_argument", {"kind": "listen_usage"})
+        return _request("speech.listen", {}, "speech.listen", text)
 
     # --- share ---
     if name == "share":
         if len(args) == 0:
-            raise ParseError("Usage: share <file>")
+            raise ParseError("missing_argument", {"kind": "share_usage"})
         # Keep the entire remaining text as the file path (preserves spaces)
         full_path = " ".join(args)
-        return ParsedCommand(name="share", args=(full_path,), raw=text)
+        return _request("file.share", {"path": full_path}, "file.share", text)
 
     # --- open ---
     if name == "open":
         if len(args) == 0:
-            raise ParseError("Usage: open <file>")
+            raise ParseError("missing_argument", {"kind": "open_usage"})
         # Keep the entire remaining text as the file path (preserves spaces)
         full_path = " ".join(args)
-        return ParsedCommand(name="open", args=(full_path,), raw=text)
+        return _request("file.open", {"path": full_path}, "file.open", text)
 
     # --- dialog ---
     if name == "dialog":
         if len(args) < 1:
-            raise ParseError("Usage: dialog <question>")
+            raise ParseError("missing_argument", {"kind": "dialog_usage"})
         # Preserve the user's original capitalisation and join all words
         question = " ".join(args)
-        return ParsedCommand(name="dialog", args=(question,), raw=text)
+        return _request(
+            "dialog.ask", {"question": question}, "dialog.ask", text
+        )
 
     raise ParseError(
-        f"Unknown command: '{parts[0]}'. Type /help to see available commands."
+        "unknown_request",
+        {"kind": "unknown_command", "command": parts[0]},
     )
+
+
+parse_request = parse_command
+
+__all__ = [
+    "ParseError",
+    "SUPPORTED_COMMANDS",
+    "TEXT_COMMANDS",
+    "FILE_COMMANDS",
+    "VOLUME_STREAMS",
+    "VOLUME_STREAM_ALIASES",
+    "parse_command",
+    "parse_request",
+]

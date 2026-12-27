@@ -23,7 +23,7 @@ def run(coro):
 class TestRouter(unittest.TestCase):
     def test_battery(self):
         router = CommandRouter(FakePlatform())
-        result = run(router.execute("battery"))
+        result = run(router.execute_raw("battery"))
         self.assertTrue(result.ok)
         self.assertIn("Battery: 50%", result.message)
         self.assertIsNotNone(result.battery)
@@ -32,14 +32,14 @@ class TestRouter(unittest.TestCase):
     def test_torch_on_off(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("torch on"))
+        result = run(router.execute_raw("torch on"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Torch turned ON.")
         self.assertEqual(platform.torch_calls, [True])
 
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("torch off"))
+        result = run(router.execute_raw("torch off"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Torch turned OFF.")
         self.assertEqual(platform.torch_calls, [False])
@@ -47,20 +47,20 @@ class TestRouter(unittest.TestCase):
     def test_battery_platform_error(self):
         platform = FakePlatform(raise_on_battery=MissingTermuxAPIError("no api"))
         router = CommandRouter(platform)
-        result = run(router.execute("battery"))
+        result = run(router.execute_raw("battery"))
         self.assertFalse(result.ok)
         self.assertIn("no api", result.message)
 
     def test_torch_platform_error(self):
         platform = FakePlatform(raise_on_torch=PlatformError("torch failed"))
         router = CommandRouter(platform)
-        result = run(router.execute("torch on"))
+        result = run(router.execute_raw("torch on"))
         self.assertFalse(result.ok)
         self.assertIn("torch failed", result.message)
 
     def test_unknown_command(self):
         router = CommandRouter(FakePlatform())
-        result = run(router.execute("bogus"))
+        result = run(router.execute_raw("bogus"))
         self.assertFalse(result.ok)
         self.assertIn("Unknown command", result.message)
         self.assertIn("/help", result.message)
@@ -68,28 +68,28 @@ class TestRouter(unittest.TestCase):
     def test_former_app_commands_are_unknown(self):
         router = CommandRouter(FakePlatform())
         for name in ("help", "clear", "exit"):
-            result = run(router.execute(name))
+            result = run(router.execute_raw(name))
             self.assertFalse(result.ok)
             self.assertIn("Unknown command", result.message)
             self.assertIn("/help", result.message)
 
     def test_bad_args(self):
         router = CommandRouter(FakePlatform())
-        result = run(router.execute("torch toggle"))
+        result = run(router.execute_raw("torch toggle"))
         self.assertFalse(result.ok)
         self.assertIn("Usage:", result.message)
 
     # --- clip ---
     def test_clip_get(self):
         router = CommandRouter(FakePlatform())
-        result = run(router.execute("clip get"))
+        result = run(router.execute_raw("clip get"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Clipboard: ")
 
     def test_clip_set(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("clip set Hello World"))
+        result = run(router.execute_raw("clip set Hello World"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Clipboard set.")
         self.assertEqual(platform.clipboard_text, "Hello World")
@@ -97,28 +97,28 @@ class TestRouter(unittest.TestCase):
     def test_clip_set_preserves_case(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("clip set HeLLo WoRLD"))
+        result = run(router.execute_raw("clip set HeLLo WoRLD"))
         self.assertTrue(result.ok)
         self.assertEqual(platform.clipboard_text, "HeLLo WoRLD")
 
     def test_clip_platform_error(self):
         platform = FakePlatform(raise_on_clipboard=PlatformError("clip failed"))
         router = CommandRouter(platform)
-        result = run(router.execute("clip get"))
+        result = run(router.execute_raw("clip get"))
         self.assertFalse(result.ok)
         self.assertIn("clip failed", result.message)
 
     # --- volume ---
     def test_volume_get(self):
         router = CommandRouter(FakePlatform())
-        result = run(router.execute("volume"))
+        result = run(router.execute_raw("volume"))
         self.assertTrue(result.ok)
         self.assertIn("Music: 7/15", result.message)
 
     def test_volume_set(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("volume music 7"))
+        result = run(router.execute_raw("volume music 7"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Volume music set to 7.")
         self.assertEqual(platform.volume_set_calls, [("music", 7)])
@@ -126,7 +126,7 @@ class TestRouter(unittest.TestCase):
     def test_volume_level_defaults_to_music(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("volume 7"))
+        result = run(router.execute_raw("volume 7"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Volume music set to 7.")
         self.assertEqual(platform.volume_set_calls, [("music", 7)])
@@ -134,7 +134,7 @@ class TestRouter(unittest.TestCase):
     def test_volume_media_alias(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("volume media 5"))
+        result = run(router.execute_raw("volume media 5"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Volume music set to 5.")
         self.assertEqual(platform.volume_set_calls, [("music", 5)])
@@ -142,7 +142,7 @@ class TestRouter(unittest.TestCase):
     def test_volume_platform_error(self):
         platform = FakePlatform(raise_on_volume=PlatformError("volume failed"))
         router = CommandRouter(platform)
-        result = run(router.execute("volume music 7"))
+        result = run(router.execute_raw("volume music 7"))
         self.assertFalse(result.ok)
         self.assertIn("volume failed", result.message)
 
@@ -150,7 +150,7 @@ class TestRouter(unittest.TestCase):
     def test_brightness_set(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("brightness 128"))
+        result = run(router.execute_raw("brightness 128"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Brightness set to 128.")
         self.assertEqual(platform.brightness_set_calls, [128])
@@ -158,7 +158,7 @@ class TestRouter(unittest.TestCase):
     def test_brightness_platform_error(self):
         platform = FakePlatform(raise_on_brightness=PlatformError("brightness failed"))
         router = CommandRouter(platform)
-        result = run(router.execute("brightness 128"))
+        result = run(router.execute_raw("brightness 128"))
         self.assertFalse(result.ok)
         self.assertIn("brightness failed", result.message)
 
@@ -166,7 +166,7 @@ class TestRouter(unittest.TestCase):
     def test_vibrate(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("vibrate"))
+        result = run(router.execute_raw("vibrate"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Device vibrated for 1s.")
         self.assertEqual(platform.vibrate_calls, 1)
@@ -175,7 +175,7 @@ class TestRouter(unittest.TestCase):
     def test_vibrate_with_seconds(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("vibrate 3"))
+        result = run(router.execute_raw("vibrate 3"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Device vibrated for 3s.")
         self.assertEqual(platform.vibrate_calls, 1)
@@ -184,7 +184,7 @@ class TestRouter(unittest.TestCase):
     def test_vibrate_platform_error(self):
         platform = FakePlatform(raise_on_vibrate=PlatformError("vibrate failed"))
         router = CommandRouter(platform)
-        result = run(router.execute("vibrate"))
+        result = run(router.execute_raw("vibrate"))
         self.assertFalse(result.ok)
         self.assertIn("vibrate failed", result.message)
 
@@ -192,7 +192,7 @@ class TestRouter(unittest.TestCase):
     def test_toast(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("toast Hello World"))
+        result = run(router.execute_raw("toast Hello World"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Toast shown.")
         self.assertEqual(platform.toast_texts, ["Hello World"])
@@ -200,7 +200,7 @@ class TestRouter(unittest.TestCase):
     def test_toast_preserves_case(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("toast HeLLo WoRLD"))
+        result = run(router.execute_raw("toast HeLLo WoRLD"))
         self.assertTrue(result.ok)
         self.assertEqual(platform.toast_texts, ["HeLLo WoRLD"])
 
@@ -208,7 +208,7 @@ class TestRouter(unittest.TestCase):
     def test_notify(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("notify My Title"))
+        result = run(router.execute_raw("notify My Title"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Notification shown.")
         self.assertEqual(platform.notify_texts, ["My Title"])
@@ -216,7 +216,7 @@ class TestRouter(unittest.TestCase):
     def test_notify_preserves_case(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("notify My Title"))
+        result = run(router.execute_raw("notify My Title"))
         self.assertTrue(result.ok)
         self.assertEqual(platform.notify_texts, ["My Title"])
 
@@ -224,7 +224,7 @@ class TestRouter(unittest.TestCase):
     def test_say(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("say Hello World"))
+        result = run(router.execute_raw("say Hello World"))
         self.assertTrue(result.ok)
         self.assertEqual(result.message, "Spoken.")
         self.assertEqual(platform.speak_texts, ["Hello World"])
@@ -232,42 +232,42 @@ class TestRouter(unittest.TestCase):
     def test_say_preserves_case(self):
         platform = FakePlatform()
         router = CommandRouter(platform)
-        result = run(router.execute("say HeLLo WoRLD"))
+        result = run(router.execute_raw("say HeLLo WoRLD"))
         self.assertTrue(result.ok)
         self.assertEqual(platform.speak_texts, ["HeLLo WoRLD"])
 
     def test_say_platform_error(self):
         platform = FakePlatform(raise_on_speak=PlatformError("tts failed"))
         router = CommandRouter(platform)
-        result = run(router.execute("say hello"))
+        result = run(router.execute_raw("say hello"))
         self.assertFalse(result.ok)
         self.assertIn("tts failed", result.message)
 
     # --- wifi ---
     def test_wifi(self):
         router = CommandRouter(FakePlatform())
-        result = run(router.execute("wifi"))
+        result = run(router.execute_raw("wifi"))
         self.assertTrue(result.ok)
         self.assertIn("SSID: MyNetwork", result.message)
 
     def test_wifi_platform_error(self):
         platform = FakePlatform(raise_on_wifi=PlatformError("wifi failed"))
         router = CommandRouter(platform)
-        result = run(router.execute("wifi"))
+        result = run(router.execute_raw("wifi"))
         self.assertFalse(result.ok)
         self.assertIn("wifi failed", result.message)
 
     # --- location ---
     def test_location(self):
         router = CommandRouter(FakePlatform())
-        result = run(router.execute("location"))
+        result = run(router.execute_raw("location"))
         self.assertTrue(result.ok)
         self.assertIn("Latitude: -26.2041", result.message)
 
     def test_location_platform_error(self):
         platform = FakePlatform(raise_on_location=PlatformError("location failed"))
         router = CommandRouter(platform)
-        result = run(router.execute("location"))
+        result = run(router.execute_raw("location"))
         self.assertFalse(result.ok)
         self.assertIn("location failed", result.message)
 

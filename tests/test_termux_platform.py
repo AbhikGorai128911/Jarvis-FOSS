@@ -389,7 +389,7 @@ class TestRecordAudioRouter(unittest.TestCase):
             "jarvis_foss.platforms.termux.asyncio.create_subprocess_exec",
             side_effect=fake_exec,
         ):
-            result = asyncio.run(router.execute("record start"))
+            result = asyncio.run(router.execute_raw("record start"))
 
         self.assertTrue(result.ok, result.message)
         self.assertEqual(len(calls), 1)
@@ -424,8 +424,8 @@ class TestRecordAudioRouter(unittest.TestCase):
             "jarvis_foss.platforms.termux.asyncio.create_subprocess_exec",
             side_effect=fake_exec,
         ):
-            start_result = asyncio.run(router.execute("record start"))
-            stop_result = asyncio.run(router.execute("record stop"))
+            start_result = asyncio.run(router.execute_raw("record start"))
+            stop_result = asyncio.run(router.execute_raw("record stop"))
 
         self.assertTrue(start_result.ok, start_result.message)
         self.assertTrue(stop_result.ok, stop_result.message)
@@ -452,8 +452,8 @@ class TestRecordAudioRouter(unittest.TestCase):
             "jarvis_foss.platforms.termux.asyncio.create_subprocess_exec",
             side_effect=fake_exec,
         ):
-            asyncio.run(router.execute("record start"))
-            result = asyncio.run(router.execute("record stop"))
+            asyncio.run(router.execute_raw("record start"))
+            result = asyncio.run(router.execute_raw("record stop"))
 
         self.assertFalse(result.ok)
         self.assertIn("still active", result.message)
@@ -479,7 +479,7 @@ class TestRecordAudioRouter(unittest.TestCase):
                 "jarvis_foss.platforms.termux.asyncio.create_subprocess_exec",
                 side_effect=fake_exec,
             ):
-                start = await router.execute("record start")
+                start = await router.execute_raw("record start")
                 self.assertTrue(start.ok, start.message)
                 app = JarvisApp(platform=platform)
                 await app.on_unmount()

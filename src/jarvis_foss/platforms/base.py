@@ -10,6 +10,25 @@ from jarvis_foss.core.models import BatteryInfo
 class PlatformError(Exception):
     """Raised by a Platform when hardware/OS access fails."""
 
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        code: str = "failed",
+        details: dict | None = None,
+        hint: str | None = None,
+    ) -> None:
+        self.raw_message = message
+        self.code = code
+        self.details = details or {}
+        self.hint = hint
+        super().__init__(message or "")
+
+    def __str__(self) -> str:
+        from jarvis_foss.core.responder import format_platform_error
+
+        return format_platform_error(self)
+
 
 class MissingTermuxAPIError(PlatformError):
     """Raised when Termux:API tooling is unavailable on the device."""
@@ -23,49 +42,49 @@ class Platform(ABC):
         """Read current battery state."""
 
     @abstractmethod
-    async def set_torch(self, enabled: bool) -> None:
+    async def set_torch(self, enabled: bool) -> dict:
         """Turn the device flashlight on/off."""
 
     @abstractmethod
-    async def get_clipboard(self) -> str:
+    async def get_clipboard(self) -> dict:
         """Read the system clipboard text."""
 
     @abstractmethod
-    async def set_clipboard(self, text: str) -> None:
+    async def set_clipboard(self, text: str) -> dict:
         """Set the system clipboard text."""
 
     @abstractmethod
-    async def get_volume(self) -> str:
-        """Return a formatted summary of audio stream volumes."""
+    async def get_volume(self) -> dict:
+        """Return structured audio stream volume data."""
 
     @abstractmethod
-    async def set_volume(self, stream: str, level: int) -> None:
+    async def set_volume(self, stream: str, level: int) -> dict:
         """Set the volume level for the given audio stream."""
 
     @abstractmethod
-    async def set_brightness(self, level: int) -> None:
+    async def set_brightness(self, level: int) -> dict:
         """Set screen brightness (0-255)."""
 
     @abstractmethod
-    async def vibrate(self, seconds: int = 1) -> None:
+    async def vibrate(self, seconds: int = 1) -> dict:
         """Vibrate the device for the given seconds (1-10)."""
 
     @abstractmethod
-    async def toast(self, text: str) -> None:
+    async def toast(self, text: str) -> dict:
         """Display a toast message."""
 
     @abstractmethod
-    async def notify(self, text: str) -> None:
+    async def notify(self, text: str) -> dict:
         """Display a system notification."""
 
     @abstractmethod
-    async def speak(self, text: str) -> None:
+    async def speak(self, text: str) -> dict:
         """Speak text aloud using TTS."""
 
     @abstractmethod
-    async def get_wifi(self) -> str:
-        """Return a formatted summary of current Wi-Fi connection info."""
+    async def get_wifi(self) -> dict:
+        """Return structured current Wi-Fi connection info."""
 
     @abstractmethod
-    async def get_location(self) -> str:
-        """Return a formatted summary of the device location."""
+    async def get_location(self) -> dict:
+        """Return structured device location data."""

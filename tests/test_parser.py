@@ -1,30 +1,35 @@
 """Unit tests for the v0.1 backend command parser (pure stdlib, offline).
 
-help, clear and exit are no longer backend commands. Typed without a leading
-"/" they are unknown commands. Only battery, torch, clip, volume, brightness,
-vibrate, toast, notify, say, wifi and location are supported here.
+The parser now returns a validated Request envelope. App commands
+(/help, /clear, /exit) are not backend commands and raise ParseError.
 """
 
 import unittest
 
+from jarvis_foss.core.envelope import Request
 from jarvis_foss.core.parser import ParseError, parse_command
 
 
 class TestParser(unittest.TestCase):
     def test_battery(self):
-        cmd = parse_command("battery")
-        self.assertEqual(cmd.name, "battery")
-        self.assertEqual(cmd.args, ())
-        self.assertEqual(cmd.raw, "battery")
+        req = parse_command("battery")
+        self.assertIsInstance(req, Request)
+        self.assertEqual(req.intent, "battery.get")
+        self.assertEqual(req.args, {})
+        self.assertEqual(req.source["text"], "battery")
+        self.assertEqual(req.source["match"], "exact")
+        self.assertEqual(req.v, 1)
+        self.assertEqual(req.type, "request")
+        self.assertFalse(req.confirm)
 
     def test_torch_on_off(self):
-        cmd = parse_command("torch on")
-        self.assertEqual(cmd.name, "torch")
-        self.assertEqual(cmd.args, ("on",))
+        req = parse_command("torch on")
+        self.assertEqual(req.intent, "torch.set")
+        self.assertEqual(req.args, {"enabled": True})
 
-        cmd = parse_command("torch off")
-        self.assertEqual(cmd.name, "torch")
-        self.assertEqual(cmd.args, ("off",))
+        req = parse_command("torch off")
+        self.assertEqual(req.intent, "torch.set")
+        self.assertEqual(req.args, {"enabled": False})
 
     def test_empty_command(self):
         with self.assertRaises(ParseError):
@@ -49,26 +54,26 @@ class TestParser(unittest.TestCase):
             parse_command("bogus")
 
     def test_case_insensitive(self):
-        cmd = parse_command("BATTERY")
-        self.assertEqual(cmd.name, "battery")
-        cmd = parse_command("TORCH ON")
-        self.assertEqual(cmd.name, "torch")
-        self.assertEqual(cmd.args, ("on",))
+        req = parse_command("BATTERY")
+        self.assertEqual(req.intent, "battery.get")
+        req = parse_command("TORCH ON")
+        self.assertEqual(req.intent, "torch.set")
+        self.assertEqual(req.args, {"enabled": True})
 
     # --- clip ---
     def test_clip_get(self):
-        cmd = parse_command("clip get")
-        self.assertEqual(cmd.name, "clip")
-        self.assertEqual(cmd.args, ("get",))
+        req = parse_command("clip get")
+        self.assertEqual(req.intent, "clipboard.get")
+        self.assertEqual(req.args, {})
 
     def test_clip_set_preserves_case(self):
-        cmd = parse_command("clip set Hello World")
-        self.assertEqual(cmd.name, "clip")
-        self.assertEqual(cmd.args, ("set", "Hello World"))
+        req = parse_command("clip set Hello World")
+        self.assertEqual(req.intent, "clipboard.set")
+        self.assertEqual(req.args, {"text": "Hello World"})
 
     def test_clip_set_mixed_case(self):
-        cmd = parse_command("clip set HeLLo WoRLD")
-        self.assertEqual(cmd.args, ("set", "HeLLo WoRLD"))
+        req = parse_command("clip set HeLLo WoRLD")
+        self.assertEqual(req.args, {"text": "HeLLo WoRLD"})
 
     def test_clip_set_no_text(self):
         with self.assertRaises(ParseError):
@@ -82,24 +87,24 @@ class TestParser(unittest.TestCase):
 
     # --- volume ---
     def test_volume_no_args(self):
-        cmd = parse_command("volume")
-        self.assertEqual(cmd.name, "volume")
-        self.assertEqual(cmd.args, ())
+        req = parse_command("volume")
+        self.assertEqual(req.intent, "volume.get")
+        self.assertEqual(req.args, {})
 
     def test_volume_set(self):
-        cmd = parse_command("volume music 7")
-        self.assertEqual(cmd.name, "volume")
-        self.assertEqual(cmd.args, ("music", "7"))
+        req = parse_command("volume music 7")
+        self.assertEqual(req.intent, "volume.set")
+        self.assertEqual(req.args, {"stream": "music", "level": 7})
 
     def test_volume_level_defaults_to_music(self):
-        cmd = parse_command("volume 7")
-        self.assertEqual(cmd.name, "volume")
-        self.assertEqual(cmd.args, ("music", "7"))
+        req = parse_command("volume 7")
+        self.assertEqual(req.intent, "volume.set")
+        self.assertEqual(req.args, {"stream": "music", "level": 7})
 
     def test_volume_media_alias(self):
-        cmd = parse_command("volume media 5")
-        self.assertEqual(cmd.name, "volume")
-        self.assertEqual(cmd.args, ("music", "5"))
+        req = parse_command("volume media 5")
+        self.assertEqual(req.intent, "volume.set")
+        self.assertEqual(req.args, {"stream": "music", "level": 5})
 
     def test_volume_invalid_stream(self):
         with self.assertRaises(ParseError):
@@ -112,20 +117,20 @@ class TestParser(unittest.TestCase):
             parse_command("volume music -1")
 
     def test_volume_case_insensitive_stream(self):
-        cmd = parse_command("VOLUME MUSIC 7")
-        self.assertEqual(cmd.args, ("music", "7"))
+        req = parse_command("VOLUME MUSIC 7")
+        self.assertEqual(req.args, {"stream": "music", "level": 7})
 
     # --- brightness ---
     def test_brightness_valid(self):
-        cmd = parse_command("brightness 128")
-        self.assertEqual(cmd.name, "brightness")
-        self.assertEqual(cmd.args, ("128",))
+        req = parse_command("brightness 128")
+        self.assertEqual(req.intent, "brightness.set")
+        self.assertEqual(req.args, {"level": 128})
 
     def test_brightness_zero_and_max(self):
-        cmd = parse_command("brightness 0")
-        self.assertEqual(cmd.args, ("0",))
-        cmd = parse_command("brightness 255")
-        self.assertEqual(cmd.args, ("255",))
+        req = parse_command("brightness 0")
+        self.assertEqual(req.args, {"level": 0})
+        req = parse_command("brightness 255")
+        self.assertEqual(req.args, {"level": 255})
 
     def test_brightness_out_of_range(self):
         with self.assertRaises(ParseError):
@@ -137,14 +142,14 @@ class TestParser(unittest.TestCase):
 
     # --- no-arg commands ---
     def test_vibrate(self):
-        cmd = parse_command("vibrate")
-        self.assertEqual(cmd.name, "vibrate")
-        self.assertEqual(cmd.args, ())
+        req = parse_command("vibrate")
+        self.assertEqual(req.intent, "vibrate")
+        self.assertEqual(req.args, {"seconds": 1})
 
     def test_vibrate_seconds(self):
-        cmd = parse_command("vibrate 3")
-        self.assertEqual(cmd.name, "vibrate")
-        self.assertEqual(cmd.args, ("3",))
+        req = parse_command("vibrate 3")
+        self.assertEqual(req.intent, "vibrate")
+        self.assertEqual(req.args, {"seconds": 3})
 
     def test_vibrate_seconds_out_of_range(self):
         with self.assertRaises(ParseError):
@@ -153,30 +158,30 @@ class TestParser(unittest.TestCase):
             parse_command("vibrate 11")
 
     def test_wifi(self):
-        cmd = parse_command("wifi")
-        self.assertEqual(cmd.name, "wifi")
-        self.assertEqual(cmd.args, ())
+        req = parse_command("wifi")
+        self.assertEqual(req.intent, "wifi.get")
+        self.assertEqual(req.args, {})
 
     def test_location(self):
-        cmd = parse_command("location")
-        self.assertEqual(cmd.name, "location")
-        self.assertEqual(cmd.args, ())
+        req = parse_command("location")
+        self.assertEqual(req.intent, "location.get")
+        self.assertEqual(req.args, {})
 
     # --- text commands preserve capitalisation ---
     def test_toast_preserves_case(self):
-        cmd = parse_command("toast Hello World")
-        self.assertEqual(cmd.name, "toast")
-        self.assertEqual(cmd.args, ("Hello World",))
+        req = parse_command("toast Hello World")
+        self.assertEqual(req.intent, "toast.show")
+        self.assertEqual(req.args, {"text": "Hello World"})
 
     def test_notify_preserves_case(self):
-        cmd = parse_command("notify My Title")
-        self.assertEqual(cmd.name, "notify")
-        self.assertEqual(cmd.args, ("My Title",))
+        req = parse_command("notify My Title")
+        self.assertEqual(req.intent, "notification.show")
+        self.assertEqual(req.args, {"text": "My Title"})
 
     def test_say_preserves_case(self):
-        cmd = parse_command("say HeLLo")
-        self.assertEqual(cmd.name, "say")
-        self.assertEqual(cmd.args, ("HeLLo",))
+        req = parse_command("say HeLLo")
+        self.assertEqual(req.intent, "speech.say")
+        self.assertEqual(req.args, {"text": "HeLLo"})
 
     def test_text_command_no_text(self):
         for name in ("toast", "notify", "say"):
