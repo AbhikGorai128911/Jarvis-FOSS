@@ -12,8 +12,12 @@ from textual import work
 from textual.binding import Binding
 from textual.containers import Container, Vertical
 from textual.events import Resize
+from textual.geometry import Offset
 from textual.screen import Screen
 from textual.widgets import Input, Static
+
+#: Duration (seconds) for the input bar and key hints sliding down.
+HOME_SLIDE_DURATION = 0.25
 
 #: /help text listing both app and backend commands.
 #: Every line fits within 40 columns.
@@ -84,6 +88,7 @@ class MainScreen(Screen):
         self._platform = platform
         self._is_home = True
         self._debug = False
+        self._submit_seq = 0
 
     def compose(self):
         yield Vertical(
@@ -108,7 +113,15 @@ class MainScreen(Screen):
     def _refresh_logo(self, width: int) -> None:
         self.query_one("#logo", Static).update(build_logo(width))
 
+    def _stop_slide(self) -> None:
+        """Stop any slide animation and restore the bars to layout position."""
+        for selector in ("#input-bar", "#key-hints"):
+            widget = self.query_one(selector)
+            self.app.animator.force_stop_animation(widget, "offset")
+            widget.offset = (0, 0)
+
     def _show_home(self) -> None:
+        self._stop_slide()
         self._is_home = True
         self.add_class("home")
         self._refresh_logo(self.size.width or self.app.size.width)
@@ -118,14 +131,57 @@ class MainScreen(Screen):
             self._is_home = False
             self.remove_class("home")
 
-    def action_clear(self) -> None:
-        """Clear output log and bring the home logo back."""
+    def _begin_leaving_home(self) -> None:
+        """Hide the hero and slide the input bar and key hints to the bottom."""
+        input_bar = self.query_one("#input-bar", Container)
+        hints = self.query_one("#key-hints", KeyHints)
+        home_input = input_bar.region
+        home_hints = hints.region
+
+        self._show_output()
+
+        screen_height = self.app.size.height
+        final_hints_y = screen_height - home_hints.height
+        gap = home_hints.y - home_input.bottom
+        final_input_y = final_hints_y - gap - home_input.height
+
+        start_offsets = (
+            (input_bar, Offset(home_input.x, home_input.y - final_input_y)),
+            (hints, Offset(home_hints.x, home_hints.y - final_hints_y)),
+        )
+        for widget, start_offset in start_offsets:
+            widget.offset = start_offset
+            widget.animate(
+                "offset",
+                Offset(0, 0),
+                duration=HOME_SLIDE_DURATION,
+            )
+
+    @staticmethod
+    def _slash_name(raw: str) -> str | None:
+        if not raw.strip().startswith("/"):
+            return None
+        stripped = raw.strip().lstrip("/").strip()
+        return stripped.split()[0].lower() if stripped else ""
+
+    def _clear_to_home(self) -> None:
         self._router.clear_session()
         self.query_one("#output", OutputLog).clear()
         self._show_home()
 
+    def _echo_if_late(
+        self, output: OutputLog, raw: str, echo_seq: int
+    ) -> None:
+        """Re-print the prompt echo when another command was typed after it."""
+        if self._submit_seq > echo_seq:
+            output.write_line(f"> {raw}")
+
+    def action_clear(self) -> None:
+        """Clear output log and bring the home logo back."""
+        self._clear_to_home()
+
     @work
-    async def _handle_command(self, raw: str) -> None:
+    async def _handle_command(self, raw: str, echo_seq: int) -> None:
         """Run a command in a background worker so the UI stays responsive.
 
         Slash commands (/help, /clear, /debug, /exit) are handled by the TUI
@@ -133,29 +189,22 @@ class MainScreen(Screen):
         the backend router.
         """
         output = self.query_one("#output", OutputLog)
+        slash_name = self._slash_name(raw)
 
-        if raw.strip().startswith("/"):
-            stripped = raw.strip().lstrip("/").strip()
-            name = stripped.split()[0].lower() if stripped else ""
-
-            if name == "clear":
-                self._router.clear_session()
-                output.clear()
-                self._show_home()
-                output.write_line("")
-                output.scroll_end()
+        if slash_name is not None:
+            if slash_name == "clear":
+                self._clear_to_home()
                 return
 
-            self._show_output()
-            output.write_line(f"> {raw}")
-            if name == "help":
+            self._echo_if_late(output, raw, echo_seq)
+            if slash_name == "help":
                 output.write_line(HELP_TEXT)
-            elif name == "debug":
+            elif slash_name == "debug":
                 self._debug = not self._debug
                 output.write_line(
                     "Debug mode ON." if self._debug else "Debug mode OFF."
                 )
-            elif name == "exit":
+            elif slash_name == "exit":
                 self.app.exit()
             else:
                 output.write_line(UNKNOWN_SLASH_ERROR)
@@ -165,12 +214,10 @@ class MainScreen(Screen):
 
         result = await self._router.execute_raw(raw)
         if result.action == "clear":
-            output.clear()
-            self._show_home()
+            self._clear_to_home()
             return
 
-        self._show_output()
-        output.write_line(f"> {raw}")
+        self._echo_if_late(output, raw, echo_seq)
         if self._debug:
             request = self._router.last_request
             if request is None:
@@ -191,4 +238,20 @@ class MainScreen(Screen):
         input_widget = self.query_one("#command-input", Input)
         raw = event.value
         input_widget.value = ""
-        self._handle_command(raw)
+
+        if self._slash_name(raw) == "clear":
+            self._clear_to_home()
+            return
+
+        self._submit_seq += 1
+        echo_seq = self._submit_seq
+
+        if self._is_home:
+            self._begin_leaving_home()
+        else:
+            self._show_output()
+
+        output = self.query_one("#output", OutputLog)
+        output.write_line(f"> {raw}")
+        output.scroll_end()
+        self._handle_command(raw, echo_seq)
