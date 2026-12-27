@@ -817,5 +817,1547 @@
         "off"
       ]
     ]
+  },
+  {
+    "text": "wifi status",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "which wifi am i on",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "what wifi am i on",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "what's my wifi",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "what is my wifi status",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "check wifi",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "check the wifi",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "show wifi",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "show my wifi",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "show the wifi connection info",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "wifi info",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "wifi connection",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "current wifi",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "my wifi",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "tell me my wifi",
+    "intent": "wifi.get",
+    "argv": [
+      [
+        "termux-wifi-connectioninfo"
+      ]
+    ]
+  },
+  {
+    "text": "where am i",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "what's my location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "what is my current location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "show my location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "show location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "check my location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "get my location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "my location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "current location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "location status",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "location info",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "where am i now",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "where am i located",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "tell me my location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "tell me where i am",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "get my gps location",
+    "intent": "location.get",
+    "argv": [
+      [
+        "termux-location",
+        "-p",
+        "gps",
+        "-r",
+        "once"
+      ]
+    ]
+  },
+  {
+    "text": "take a selfie",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "1",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a photo",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a picture",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a selfie with the front camera",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "1",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a photo with the front camera",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "1",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a picture with the front camera",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "1",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a photo with the back camera",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a picture with the back camera",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a selfie with the back camera",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a photo using the front camera",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "1",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take a picture using the back camera",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "snap a selfie",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "1",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "snap a picture",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "capture a photo",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "take photo",
+    "intent": "photo.take",
+    "argv": [
+      [
+        "termux-camera-photo",
+        "-c",
+        "0",
+        "<photo>"
+      ]
+    ]
+  },
+  {
+    "text": "start recording",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "record audio",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "begin recording",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "start a recording",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "start the recording",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "record my voice",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "record voice",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "start voice recording",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "start audio recording",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "begin audio recording",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "start recording audio",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "start voice memo",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "record a voice memo",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "begin voice recording",
+    "intent": "record.start",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-f",
+        "<recording>",
+        "-l",
+        "300",
+        "-e",
+        "amr_nb",
+        "-b",
+        "12.2",
+        "-r",
+        "8000",
+        "-c",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "stop recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "stop the recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "end recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "finish recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "stop audio recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "stop voice recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "stop recording audio",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "end audio recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "finish the recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "stop my recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "stop a recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "halt recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "stop the voice recording",
+    "intent": "record.stop",
+    "argv": [
+      [
+        "termux-microphone-record",
+        "-q"
+      ],
+      [
+        "termux-microphone-record",
+        "-i"
+      ]
+    ]
+  },
+  {
+    "text": "pause the music",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause music",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause the song",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause playing",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause playback",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause the media",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause audio",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause the audio",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause my music",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause the track",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "suspend music",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "hold the music",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "pause music playback",
+    "intent": "media.pause",
+    "argv": [
+      [
+        "termux-media-player",
+        "pause"
+      ]
+    ]
+  },
+  {
+    "text": "resume the song",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume music",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume the music",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume playing",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume playback",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume the media",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume audio",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume my music",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume the track",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "continue playing",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "continue the music",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "unpause the music",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "resume song playback",
+    "intent": "media.resume",
+    "argv": [
+      [
+        "termux-media-player",
+        "play"
+      ]
+    ]
+  },
+  {
+    "text": "stop playing",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop the music",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop music",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop the song",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop playback",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop the media",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop media",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop the video",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop the player",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop my music",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop the track",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "stop music playback",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "end playback",
+    "intent": "media.stop",
+    "argv": [
+      [
+        "termux-media-player",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "listen to me",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "listen to my voice",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "listen now",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "listen carefully",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "listen up",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "start listening",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "start listening to me",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "speech to text",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "convert speech to text",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "start speech recognition",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "speech recognition",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "start voice input",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "voice input",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "take dictation",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "start dictation",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "listen for my voice",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
+  },
+  {
+    "text": "listen to what i say",
+    "intent": "speech.listen",
+    "argv": [
+      [
+        "termux-speech-to-text"
+      ]
+    ]
   }
 ]

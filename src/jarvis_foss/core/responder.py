@@ -109,6 +109,18 @@ def format_parse_error(exc: Any) -> str:
         return "I can't check the brightness state."
     if kind == "query_vibrate":
         return "I can't check the vibration state."
+    if kind == "query_wifi":
+        return "I can't check the Wi-Fi state."
+    if kind == "query_location":
+        return "I can't check the location state."
+    if kind == "query_photo":
+        return "I can't check the camera state."
+    if kind == "query_record":
+        return "I can't check the recording state."
+    if kind == "query_media":
+        return "I can't check the media state."
+    if kind == "query_listen":
+        return "I can't check the listening state."
     if kind == "percent_range":
         return (
             f"Percentage {ctx.get('value', 0)} must be between 0 and 100."

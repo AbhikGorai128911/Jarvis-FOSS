@@ -102,5 +102,173 @@
   {
     "text": "is the torch turned on?",
     "reason": "question"
+  },
+  {
+    "text": "don't check wifi",
+    "reason": "negation"
+  },
+  {
+    "text": "never show my location",
+    "reason": "negation"
+  },
+  {
+    "text": "don't take a photo",
+    "reason": "negation"
+  },
+  {
+    "text": "never take a selfie",
+    "reason": "negation"
+  },
+  {
+    "text": "don't record audio",
+    "reason": "negation"
+  },
+  {
+    "text": "do not start recording",
+    "reason": "negation"
+  },
+  {
+    "text": "don't stop recording",
+    "reason": "negation"
+  },
+  {
+    "text": "never record audio",
+    "reason": "negation"
+  },
+  {
+    "text": "don't pause the music",
+    "reason": "negation"
+  },
+  {
+    "text": "never resume the song",
+    "reason": "negation"
+  },
+  {
+    "text": "do not stop playing",
+    "reason": "negation"
+  },
+  {
+    "text": "don't listen to me",
+    "reason": "negation"
+  },
+  {
+    "text": "never listen",
+    "reason": "negation"
+  },
+  {
+    "text": "don't stop the music",
+    "reason": "negation"
+  },
+  {
+    "text": "don't stop",
+    "reason": "negation"
+  },
+  {
+    "text": "are you recording?",
+    "reason": "question"
+  },
+  {
+    "text": "did you take a photo?",
+    "reason": "question"
+  },
+  {
+    "text": "is the wifi on?",
+    "reason": "question"
+  },
+  {
+    "text": "is the wifi connected?",
+    "reason": "question"
+  },
+  {
+    "text": "is my location being shared?",
+    "reason": "question"
+  },
+  {
+    "text": "did you share my location?",
+    "reason": "question"
+  },
+  {
+    "text": "is the music playing?",
+    "reason": "question"
+  },
+  {
+    "text": "are you listening?",
+    "reason": "question"
+  },
+  {
+    "text": "did you start recording?",
+    "reason": "question"
+  },
+  {
+    "text": "have you taken a photo?",
+    "reason": "question"
+  },
+  {
+    "text": "is recording active?",
+    "reason": "question"
+  },
+  {
+    "text": "are you taking a picture?",
+    "reason": "question"
+  },
+  {
+    "text": "were you recording?",
+    "reason": "question"
+  },
+  {
+    "text": "did you pause the music?",
+    "reason": "question"
+  },
+  {
+    "text": "did you stop the recording?",
+    "reason": "question"
+  },
+  {
+    "text": "is the music paused?",
+    "reason": "question"
+  },
+  {
+    "text": "have you started recording?",
+    "reason": "question"
+  },
+  {
+    "text": "is my wifi connected?",
+    "reason": "question"
+  },
+  {
+    "text": "is the location saved?",
+    "reason": "question"
+  },
+  {
+    "text": "stop",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "stop it",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "wifi password",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "take a photo of me",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "record the meeting",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "listen to music",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "share my location",
+    "reason": "safety"
+  },
+  {
+    "text": "send my location",
+    "reason": "safety"
   }
 ]

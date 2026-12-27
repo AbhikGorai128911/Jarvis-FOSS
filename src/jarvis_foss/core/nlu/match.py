@@ -8,12 +8,14 @@ from __future__ import annotations
 from typing import Any, Iterator
 
 from jarvis_foss.core.nlu.lexicon import (
+    AMBIGUOUS_ONLY,
     DOMAIN_WORDS,
     NEGATIONS,
     NUMBER_WORDS,
     PATTERNS,
     PERCENT_SUFFIX,
     PERCENT_WORDS,
+    QUERY_DOMAIN_WORDS,
     QUERY_WORDS,
     TORCH,
     VALUE_WORDS,
@@ -211,12 +213,18 @@ def _query_intent(tokens: list[str]) -> str | None:
         return "query_brightness"
     if "vibrate" in tokens:
         return "query_vibrate"
+    for intent, words in QUERY_DOMAIN_WORDS.items():
+        if any(token in words for token in tokens):
+            return intent
     return None
 
 
 def parse_smart(tokens: list[str]) -> dict[str, Any] | None:
     """Parse normalized tokens into a smart intent, or None for no match."""
     if _is_negated(tokens) and _has_domain_word(tokens):
+        return {"intent": "noop"}
+
+    if tuple(tokens) in AMBIGUOUS_ONLY:
         return {"intent": "noop"}
 
     query = _query_intent(tokens)

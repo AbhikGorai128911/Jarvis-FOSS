@@ -31,7 +31,7 @@ TURN = ("turn", "switch")
 ARTICLES = ("the", "my")
 
 NEGATIONS = ("do not", "never", "don't")
-QUERY_WORDS = ("is",)
+QUERY_WORDS = ("is", "are", "am", "was", "were", "did", "do", "does", "have", "has")
 
 # Words that identify a domain for safety checks (negation/questions).
 DOMAIN_WORDS = (
@@ -41,7 +41,119 @@ DOMAIN_WORDS = (
     "vibrate",
     "mute",
     "screen",
+    "wifi",
+    "wi-fi",
+    "wireless",
+    "network",
+    "location",
+    "gps",
+    "where",
+    "photo",
+    "picture",
+    "pic",
+    "image",
+    "photograph",
+    "selfie",
+    "camera",
+    "record",
+    "recording",
+    "audio",
+    "voice",
+    "memo",
+    "microphone",
+    "mic",
+    "media",
+    "music",
+    "song",
+    "track",
+    "playback",
+    "playing",
+    "play",
+    "pause",
+    "resume",
+    "stop",
+    "start",
+    "listen",
+    "listening",
+    "speech",
+    "dictation",
 )
+
+# Extra grammar vocabulary for the extended smart commands.
+GENERAL_ARTICLES = ("the", "a", "an", "my", "this", "our", "your")
+
+WIFI_NOUNS = ("wifi", "wi-fi", "wireless", "network")
+WIFI_VERBS = ("show", "check", "get", "display", "view", "tell")
+WIFI_STATUS_WORDS = ("status", "info", "information", "name", "details")
+
+LOCATION_NOUNS = ("location", "position", "coordinates")
+LOCATION_VERBS = ("show", "check", "get", "find", "tell", "give", "locate")
+LOCATION_STATUS_WORDS = ("status", "info", "information")
+
+PHOTO_VERBS = ("take", "snap", "capture", "shoot", "grab")
+PHOTO_NOUNS = ("photo", "picture", "pic", "image", "photograph")
+CAMERA_CONNECTORS = ("with", "using", "from", "on")
+CAMERA_VALUES = {"front": "front", "back": "back"}
+
+RECORD_START_VERBS = ("start", "begin", "record")
+RECORD_STOP_VERBS = ("stop", "end", "finish", "halt")
+RECORD_OBJECTS = (
+    "recording",
+    "audio",
+    "voice",
+    "sound",
+    "memo",
+    "voice memo",
+    "voice recording",
+    "audio recording",
+    "audio memo",
+    "voice note",
+)
+RECORD_TAIL_WORDS = ("audio", "voice", "sound")
+
+MEDIA_PAUSE_VERBS = ("pause", "suspend", "hold")
+MEDIA_RESUME_VERBS = ("resume", "continue", "unpause")
+MEDIA_STOP_VERBS = ("stop", "end", "halt", "kill")
+MEDIA_OBJECTS = (
+    "music",
+    "song",
+    "media",
+    "audio",
+    "track",
+    "playback",
+    "playing",
+    "video",
+    "player",
+    "music playback",
+    "song playback",
+    "media playback",
+    "audio playback",
+)
+
+LISTEN_TARGETS = ("me", "my voice", "my command", "what i say", "my request")
+LISTEN_TAIL_WORDS = ("now", "up", "carefully", "closely")
+
+# Domain words used to classify non-executing state questions.
+QUERY_DOMAIN_WORDS = {
+    "query_wifi": ("wifi", "wi-fi", "wireless", "network"),
+    "query_location": ("location", "gps", "position", "coordinates"),
+    "query_photo": ("photo", "picture", "pic", "image", "selfie", "camera"),
+    "query_record": ("record", "recording", "microphone", "mic"),
+    "query_media": (
+        "media",
+        "music",
+        "song",
+        "track",
+        "playback",
+        "playing",
+        "pause",
+        "resume",
+    ),
+    "query_listen": ("listen", "listening", "dictation"),
+}
+
+# A bare ambiguous verb must never match an action pattern.
+AMBIGUOUS_ONLY = (("stop",),)
 
 # Audio streams and aliases accepted by termux-volume.
 DEFAULT_STREAM = "music"
@@ -307,6 +419,286 @@ PATTERNS = (
             {"kind": "optional", "words": FOR_WORDS},
             {"kind": "value", "name": "value", "forms": NUMBER_FORMS},
             {"kind": "optional", "words": VIBRATE_UNITS},
+        ),
+    },
+    # --- wifi.get ---
+    {
+        "rule": "wifi.smart.info",
+        "intent": "wifi.get",
+        "elements": (
+            {"kind": "optional", "words": WIFI_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current",)},
+            {"kind": "synonym", "phrases": WIFI_NOUNS},
+            {"kind": "optional", "words": ("connection",)},
+            {"kind": "optional", "words": WIFI_STATUS_WORDS},
+        ),
+    },
+    {
+        "rule": "wifi.smart.which_am_i_on",
+        "intent": "wifi.get",
+        "elements": (
+            {"kind": "synonym", "phrases": ("which", "what")},
+            {"kind": "synonym", "phrases": WIFI_NOUNS},
+            {"kind": "literal", "word": "am"},
+            {"kind": "literal", "word": "i"},
+            {"kind": "literal", "word": "on"},
+        ),
+    },
+    {
+        "rule": "wifi.smart.what_is",
+        "intent": "wifi.get",
+        "elements": (
+            {"kind": "literal", "word": "what"},
+            {"kind": "literal", "word": "is"},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current",)},
+            {"kind": "synonym", "phrases": WIFI_NOUNS},
+            {"kind": "optional", "words": ("connection",)},
+            {"kind": "optional", "words": WIFI_STATUS_WORDS},
+        ),
+    },
+    # --- location.get ---
+    {
+        "rule": "location.smart.where_am_i",
+        "intent": "location.get",
+        "elements": (
+            {"kind": "literal", "word": "where"},
+            {"kind": "literal", "word": "am"},
+            {"kind": "literal", "word": "i"},
+            {"kind": "optional", "words": ("right",)},
+            {"kind": "optional", "words": ("now",)},
+        ),
+    },
+    {
+        "rule": "location.smart.where_am_i_located",
+        "intent": "location.get",
+        "elements": (
+            {"kind": "literal", "word": "where"},
+            {"kind": "literal", "word": "am"},
+            {"kind": "literal", "word": "i"},
+            {"kind": "literal", "word": "located"},
+        ),
+    },
+    {
+        "rule": "location.smart.tell_me_where",
+        "intent": "location.get",
+        "elements": (
+            {"kind": "literal", "word": "tell"},
+            {"kind": "literal", "word": "me"},
+            {"kind": "literal", "word": "where"},
+            {"kind": "literal", "word": "i"},
+            {"kind": "literal", "word": "am"},
+            {"kind": "optional", "words": ("right",)},
+            {"kind": "optional", "words": ("now",)},
+        ),
+    },
+    {
+        "rule": "location.smart.what_is",
+        "intent": "location.get",
+        "elements": (
+            {"kind": "literal", "word": "what"},
+            {"kind": "literal", "word": "is"},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current", "gps")},
+            {"kind": "synonym", "phrases": LOCATION_NOUNS},
+            {"kind": "optional", "words": LOCATION_STATUS_WORDS},
+        ),
+    },
+    {
+        "rule": "location.smart.get",
+        "intent": "location.get",
+        "elements": (
+            {"kind": "optional", "words": LOCATION_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("current", "gps")},
+            {"kind": "synonym", "phrases": LOCATION_NOUNS},
+            {"kind": "optional", "words": LOCATION_STATUS_WORDS},
+        ),
+    },
+    # --- photo.take ---
+    {
+        "rule": "photo.smart.selfie_camera",
+        "intent": "photo.take",
+        "elements": (
+            {"kind": "synonym", "phrases": PHOTO_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "literal", "word": "selfie"},
+            {"kind": "optional", "words": CAMERA_CONNECTORS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "slot", "name": "camera", "values": CAMERA_VALUES},
+            {"kind": "literal", "word": "camera"},
+        ),
+    },
+    {
+        "rule": "photo.smart.photo_camera",
+        "intent": "photo.take",
+        "elements": (
+            {"kind": "synonym", "phrases": PHOTO_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": PHOTO_NOUNS},
+            {"kind": "optional", "words": CAMERA_CONNECTORS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "slot", "name": "camera", "values": CAMERA_VALUES},
+            {"kind": "literal", "word": "camera"},
+        ),
+    },
+    {
+        "rule": "photo.smart.selfie",
+        "intent": "photo.take",
+        "fixed": {"camera": "front"},
+        "elements": (
+            {"kind": "synonym", "phrases": PHOTO_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "literal", "word": "selfie"},
+        ),
+    },
+    {
+        "rule": "photo.smart.photo",
+        "intent": "photo.take",
+        "fixed": {"camera": "back"},
+        "elements": (
+            {"kind": "synonym", "phrases": PHOTO_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": PHOTO_NOUNS},
+        ),
+    },
+    # --- record.start ---
+    {
+        "rule": "record.smart.start",
+        "intent": "record.start",
+        "elements": (
+            {"kind": "synonym", "phrases": RECORD_START_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": RECORD_OBJECTS},
+            {"kind": "optional", "words": RECORD_TAIL_WORDS},
+        ),
+    },
+    # --- record.stop ---
+    {
+        "rule": "record.smart.stop",
+        "intent": "record.stop",
+        "elements": (
+            {"kind": "synonym", "phrases": RECORD_STOP_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": RECORD_OBJECTS},
+            {"kind": "optional", "words": RECORD_TAIL_WORDS},
+        ),
+    },
+    # --- media.pause ---
+    {
+        "rule": "media.smart.pause",
+        "intent": "media.pause",
+        "elements": (
+            {"kind": "synonym", "phrases": MEDIA_PAUSE_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": MEDIA_OBJECTS},
+        ),
+    },
+    # --- media.resume ---
+    {
+        "rule": "media.smart.resume",
+        "intent": "media.resume",
+        "elements": (
+            {"kind": "synonym", "phrases": MEDIA_RESUME_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": MEDIA_OBJECTS},
+        ),
+    },
+    # --- media.stop ---
+    {
+        "rule": "media.smart.stop",
+        "intent": "media.stop",
+        "elements": (
+            {"kind": "synonym", "phrases": MEDIA_STOP_VERBS},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": MEDIA_OBJECTS},
+        ),
+    },
+    # --- speech.listen ---
+    {
+        "rule": "speech.smart.listen_to",
+        "intent": "speech.listen",
+        "elements": (
+            {"kind": "literal", "word": "listen"},
+            {"kind": "literal", "word": "to"},
+            {"kind": "synonym", "phrases": LISTEN_TARGETS},
+        ),
+    },
+    {
+        "rule": "speech.smart.listen_for",
+        "intent": "speech.listen",
+        "elements": (
+            {"kind": "literal", "word": "listen"},
+            {"kind": "literal", "word": "for"},
+            {"kind": "synonym", "phrases": LISTEN_TARGETS},
+        ),
+    },
+    {
+        "rule": "speech.smart.listen",
+        "intent": "speech.listen",
+        "elements": (
+            {"kind": "literal", "word": "listen"},
+            {"kind": "optional", "words": LISTEN_TAIL_WORDS},
+        ),
+    },
+    {
+        "rule": "speech.smart.start_listening_to",
+        "intent": "speech.listen",
+        "elements": (
+            {"kind": "synonym", "phrases": ("start", "begin")},
+            {"kind": "literal", "word": "listening"},
+            {"kind": "literal", "word": "to"},
+            {"kind": "synonym", "phrases": LISTEN_TARGETS},
+        ),
+    },
+    {
+        "rule": "speech.smart.start_listening",
+        "intent": "speech.listen",
+        "elements": (
+            {"kind": "synonym", "phrases": ("start", "begin")},
+            {"kind": "literal", "word": "listening"},
+        ),
+    },
+    {
+        "rule": "speech.smart.speech_to_text",
+        "intent": "speech.listen",
+        "elements": (
+            {
+                "kind": "optional",
+                "words": ("start", "begin", "convert", "turn", "change"),
+            },
+            {"kind": "literal", "word": "speech"},
+            {"kind": "literal", "word": "to"},
+            {"kind": "literal", "word": "text"},
+        ),
+    },
+    {
+        "rule": "speech.smart.speech_recognition",
+        "intent": "speech.listen",
+        "elements": (
+            {"kind": "optional", "words": ("start", "begin")},
+            {"kind": "literal", "word": "speech"},
+            {"kind": "literal", "word": "recognition"},
+        ),
+    },
+    {
+        "rule": "speech.smart.voice_input",
+        "intent": "speech.listen",
+        "elements": (
+            {"kind": "optional", "words": ("start", "begin")},
+            {"kind": "synonym", "phrases": ("voice", "audio")},
+            {"kind": "literal", "word": "input"},
+        ),
+    },
+    {
+        "rule": "speech.smart.dictation",
+        "intent": "speech.listen",
+        "elements": (
+            {"kind": "synonym", "phrases": ("take", "start", "begin")},
+            {"kind": "literal", "word": "dictation"},
         ),
     },
 )

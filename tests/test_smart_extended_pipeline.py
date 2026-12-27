@@ -7,6 +7,8 @@ through the real parser, router and TermuxPlatform, asserting exact argv.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -49,6 +51,15 @@ def _real_platform() -> TermuxPlatform:
     return platform
 
 
+def _normalize_argv(argv: list[str]) -> list[str]:
+    if argv and argv[0] == "termux-camera-photo":
+        return argv[:3] + ["<photo>"]
+    if argv and argv[0] == "termux-microphone-record" and "-f" in argv:
+        index = argv.index("-f")
+        return argv[: index + 1] + ["<recording>"] + argv[index + 2 :]
+    return argv
+
+
 class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
     async def run_phrase(self, phrase: str, max_volume: int = 15):
         platform = _real_platform()
@@ -58,6 +69,9 @@ class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
         def fake_exec(*args, **kwargs):
             argv = [str(arg) for arg in args]
             argv_calls.append(argv)
+            if argv and argv[0] == "termux-camera-photo":
+                with open(argv[-1], "wb") as fh:
+                    fh.write(b"fake-jpeg")
             if argv == ["termux-volume"]:
                 return _FakeProc(_streams_json(max_volume))
             if argv == ["termux-battery-status"]:
@@ -67,12 +81,15 @@ class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
                 )
             return _FakeProc()
 
-        with patch(
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "jarvis_foss.platforms.termux._MEDIA_ROOT",
+            os.path.join(tmp, "media"),
+        ), patch(
             "jarvis_foss.platforms.termux.asyncio.create_subprocess_exec",
             side_effect=fake_exec,
         ):
             response = await router.execute_raw(phrase)
-        return response, argv_calls
+        return response, [_normalize_argv(argv) for argv in argv_calls]
 
     async def test_json_phrases(self) -> None:
         phrases = json.loads((DATA_DIR / "phrases.json").read_text())

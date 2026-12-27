@@ -138,6 +138,24 @@ def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
             raise ParseError("vibrate_range", {"kind": "vibrate_range", "seconds": seconds})
         return _smart_request(intent, {"seconds": seconds}, rule, text)
 
+    if intent in (
+        "wifi.get",
+        "location.get",
+        "record.start",
+        "record.stop",
+        "media.pause",
+        "media.resume",
+        "media.stop",
+        "speech.listen",
+    ):
+        return _smart_request(intent, {}, rule, text)
+
+    if intent == "photo.take":
+        camera = args.get("camera", "back")
+        if camera not in ("front", "back"):
+            raise ParseError("photo_usage", {"kind": "photo_usage"})
+        return _smart_request(intent, {"camera": camera}, rule, text)
+
     if intent == "volume.set":
         stream = args.get("stream", "music")
         descriptor = args["value"]
@@ -182,18 +200,25 @@ def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
     return None
 
 
+def _is_location_share(tokens: list[str]) -> bool:
+    return bool(tokens) and tokens[0] in ("share", "send") and "location" in tokens
+
+
 def parse_command(raw: str) -> Request:
     """Parse raw command text into a validated Request envelope."""
     text = raw.strip()
     if not text:
         raise ParseError("missing_argument", {"kind": "empty"})
 
+    tokens = normalize(text)
+    if _is_location_share(tokens):
+        raise ParseError("noop", {"kind": "noop"})
+
     # FLOW: exact parser first, unchanged.
     try:
         return _exact_parse(text)
     except ParseError as original_error:
         # Only if it raises ParseError, try the smart parser.
-        tokens = normalize(text)
         smart = parse_smart(tokens)
         if smart:
             intent = smart["intent"]
