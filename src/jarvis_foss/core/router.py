@@ -318,11 +318,27 @@ class CommandRouter:
                 stream = args["stream"]
                 level = int(args["level"])
                 relative = _relative_volume_spec(request)
-                if relative is not None:
+                rule = str(request.source.get("rule", ""))
+                if relative is not None or rule.startswith(
+                    "volume.set.relative:"
+                ):
+                    if relative is None:
+                        self._last_request = None
+                        return _make_response(
+                            request.id,
+                            intent,
+                            False,
+                            error=build_volume_max_error(stream),
+                        )
                     mode, percent = relative
-                    volume_data = await self._platform.get_volume()
+                    try:
+                        volume_data = await self._platform.get_volume()
+                    except Exception:
+                        self._last_request = None
+                        raise
                     max_volume = _stream_max_volume(volume_data, stream)
                     if max_volume is None:
+                        self._last_request = None
                         return _make_response(
                             request.id,
                             intent,
@@ -332,6 +348,7 @@ class CommandRouter:
                     level = _resolve_relative_level(
                         mode, percent, max_volume
                     )
+                    request.args["level"] = level
                 await self._platform.set_volume(stream, level)
                 data = {"stream": stream, "level": level}
             elif intent == "brightness.set":

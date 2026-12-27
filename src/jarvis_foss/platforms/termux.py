@@ -186,10 +186,10 @@ class TermuxPlatform(Platform):
         for entry in data:
             stream = entry.get("stream", "?").lower()
             vol = entry.get("volume", 0)
-            max_vol = entry.get("max_volume", 15)
-            streams.append(
-                {"stream": stream, "volume": vol, "max_volume": max_vol}
-            )
+            stream_data = {"stream": stream, "volume": vol}
+            if entry.get("max_volume") is not None:
+                stream_data["max_volume"] = entry["max_volume"]
+            streams.append(stream_data)
         return {"streams": streams}
 
     async def set_volume(self, stream: str, level: int) -> dict:
