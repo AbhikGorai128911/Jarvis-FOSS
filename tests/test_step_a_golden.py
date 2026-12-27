@@ -307,19 +307,68 @@ class TestGoldenSuccess(GoldenBase):
         )
 
     def test_dialog_answer_and_cancel(self):
+        result, exec_mock, _ = self.run_with_exec(
+            "dialog Test",
+            [_FakeProc(stdout=b'{"code": -1, "text": "gg"}')],
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual(result.data, {"cancelled": False, "text": "gg"})
+        self.assertEqual(_message(result), "Dialog: gg")
+        self.assertEqual(exec_mock.calls, [["termux-dialog", "-t", "Test"]])
+
+        result, exec_mock, _ = self.run_with_exec(
+            "dialog Test",
+            [_FakeProc(stdout=b'{"code": -2, "text": ""}')],
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual(result.data, {"cancelled": True, "text": ""})
+        self.assertEqual(_message(result), "Dialog: Cancelled")
+        self.assertEqual(exec_mock.calls, [["termux-dialog", "-t", "Test"]])
+
         self.assert_case(
             "dialog What is up?",
-            b'{"code": 0, "text": "  Yes  "}',
+            b'{"code": -1, "text": "  Yes  "}',
             True,
             "Dialog: Yes",
             [["termux-dialog", "-t", "What is up?"]],
         )
         self.assert_case(
             "dialog What is up?",
-            b'{"code": -1, "text": ""}',
+            b'{"code": 0, "text": "ignored"}',
             True,
             "Dialog: Cancelled",
             [["termux-dialog", "-t", "What is up?"]],
+        )
+
+    def test_dialog_empty_ok_and_literal_cancelled_answer(self):
+        result, exec_mock, _ = self.run_with_exec(
+            "dialog Test",
+            [_FakeProc(stdout=b'{"code": -1, "text": ""}')],
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual(result.data, {"cancelled": False, "text": ""})
+        self.assertEqual(_message(result), "Dialog: (empty)")
+        self.assertEqual(exec_mock.calls, [["termux-dialog", "-t", "Test"]])
+
+        result, exec_mock, _ = self.run_with_exec(
+            "dialog Test",
+            [_FakeProc(stdout=b'{"code": -1, "text": "Cancelled"}')],
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual(result.data, {"cancelled": False, "text": "Cancelled"})
+        self.assertEqual(_message(result), "Dialog: Cancelled")
+        self.assertEqual(exec_mock.calls, [["termux-dialog", "-t", "Test"]])
+
+    def test_dialog_120s_timeout(self):
+        result, exec_mock, _ = self.run_with_exec(
+            "dialog Test",
+            [_FakeProc(timeout=True)],
+        )
+        self.assertFalse(result.ok)
+        self.assertEqual(exec_mock.calls, [["termux-dialog", "-t", "Test"]])
+        self.assertIn(
+            "Termux:API command timed out after 120s: termux-dialog -t Test",
+            _message(result),
         )
 
     def test_play_share_open(self):
@@ -627,8 +676,7 @@ class TestGoldenPlatformErrors(GoldenBase):
             ("say Hi", "termux-tts-speak Hi", "10"),
             ("location", "termux-location -p gps -r once", "15"),
             ("listen", "termux-speech-to-text", "30"),
-            # Existing behavior: show_dialog does not pass the configured 120s.
-            ("dialog Q", "termux-dialog -t Q", "10"),
+            ("dialog Q", "termux-dialog -t Q", "120"),
             ("photo back", "termux-camera-photo", "30"),
             ("record start", "termux-microphone-record", "10"),
         ]

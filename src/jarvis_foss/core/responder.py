@@ -388,8 +388,12 @@ def render_response(response: Response) -> str:
                 response_text = "Cancelled"
             else:
                 response_text = data.get("text", "")
+                if not response_text:
+                    response_text = "(empty)"
         else:
             response_text = data if data is not None else "Cancelled"
+            if response_text == "":
+                response_text = "(empty)"
         return f"Dialog: {response_text}"
 
     return str(data) if data is not None else ""

@@ -479,14 +479,20 @@ class TermuxPlatform(Platform):
 
     # --- dialog ---
     async def show_dialog(self, question: str) -> dict:
-        # termux-dialog returns JSON: {"code": -1, "text": "user input"} or {"code": 0, "text": "user input"}
-        # code -1 means cancelled, 0 means success
-        result = await self._run("termux-dialog", "-t", question, expect_json=True)
-        # result is a dict like {"code": -1, "text": ""} or {"code": 0, "text": "answer"}
+        # termux-dialog returns JSON: {"code": -1, "text": "user input"} or {"code": -2, "text": ""}
+        # code -1 means OK (answered), anything else means cancelled
+        result = await self._run(
+            "termux-dialog",
+            "-t",
+            question,
+            timeout=_SLOW_TIMEOUTS["termux-dialog"],
+            expect_json=True,
+        )
         if isinstance(result, dict) and "code" in result and "text" in result:
-            if result["code"] == -1 or result["code"] is None:
-                return {"cancelled": True, "text": ""}
-            return {"cancelled": False, "text": result["text"].strip()}
+            if result["code"] == -1:
+                text = result["text"].strip() if isinstance(result["text"], str) else ""
+                return {"cancelled": False, "text": text}
+            return {"cancelled": True, "text": ""}
         # Fallback: return raw text if not JSON
         if isinstance(result, str):
             return {"cancelled": False, "text": result.strip()}

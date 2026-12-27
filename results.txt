@@ -1,0 +1,183 @@
+test_all_core_files_have_no_textual_or_termux_imports (tests.test_envelope.TestCoreBoundary.test_all_core_files_have_no_textual_or_termux_imports) ... ok
+test_request_roundtrip_and_fields (tests.test_envelope.TestEnvelope.test_request_roundtrip_and_fields) ... ok
+test_request_validation (tests.test_envelope.TestEnvelope.test_request_validation) ... ok
+test_response_roundtrip (tests.test_envelope.TestEnvelope.test_response_roundtrip) ... ok
+test_response_validation (tests.test_envelope.TestEnvelope.test_response_validation) ... ok
+test_all_intents_present (tests.test_envelope.TestRegistry.test_all_intents_present) ... ok
+test_parse_error_is_error_response (tests.test_envelope.TestStrictRouter.test_parse_error_is_error_response) ... ok
+test_parse_produces_valid_request (tests.test_envelope.TestStrictRouter.test_parse_produces_valid_request) ... ok
+test_response_message_uses_responder (tests.test_envelope.TestStrictRouter.test_response_message_uses_responder) ... ok
+test_router_rejects_non_request (tests.test_envelope.TestStrictRouter.test_router_rejects_non_request) ... ok
+test_battery_command (tests.test_headless.TestHeadless.test_battery_command) ... ok
+test_brightness_command_40_cols (tests.test_headless.TestHeadless.test_brightness_command_40_cols) ... ok
+test_clear_command_without_slash_is_unknown (tests.test_headless.TestHeadless.test_clear_command_without_slash_is_unknown) ... ok
+test_clip_commands_40_cols (tests.test_headless.TestHeadless.test_clip_commands_40_cols) ... ok
+test_clip_set_preserves_case_40_cols (tests.test_headless.TestHeadless.test_clip_set_preserves_case_40_cols) ... ok
+test_ctrl_q_quits (tests.test_headless.TestHeadless.test_ctrl_q_quits) ... ok
+test_error_json_from_termux_never_shows_success (tests.test_headless.TestHeadless.test_error_json_from_termux_never_shows_success)
+A termux command returning {"error": ...} must show a plain error, ... ok
+test_help_command_without_slash_is_unknown (tests.test_headless.TestHeadless.test_help_command_without_slash_is_unknown) ... ok
+test_home_layout_40_cols_compact_no_wrap_or_overlap (tests.test_headless.TestHeadless.test_home_layout_40_cols_compact_no_wrap_or_overlap) ... ok
+test_home_layout_56_cols_no_wrap_or_overlap (tests.test_headless.TestHeadless.test_home_layout_56_cols_no_wrap_or_overlap) ... ok
+test_input_stays_usable_after_command (tests.test_headless.TestHeadless.test_input_stays_usable_after_command) ... ok
+test_location_command_40_cols (tests.test_headless.TestHeadless.test_location_command_40_cols) ... ok
+test_location_one_item_per_line (tests.test_headless.TestHeadless.test_location_one_item_per_line) ... ok
+test_logo_centered_rendered_56_and_40_cols (tests.test_headless.TestHeadless.test_logo_centered_rendered_56_and_40_cols) ... ok
+test_long_line_last_word_visible_40_and_56_cols (tests.test_headless.TestHeadless.test_long_line_last_word_visible_40_and_56_cols)
+The LAST word of a long line must be visible on screen ... Executing <Task pending name="message pump MainScreen(classes='home')" coro=<MessagePump._process_messages() running at /data/data/com.termux/files/usr/lib/python3.14/site-packages/textual/message_pump.py:571> wait_for=<Future pending cb=[Task.task_wakeup()] created at /data/data/com.termux/files/usr/lib/python3.14/asyncio/base_events.py:466> created at /data/data/com.termux/files/usr/lib/python3.14/asyncio/tasks.py:404> took 0.127 seconds
+ok
+test_output_wrapping_40_and_56_cols (tests.test_headless.TestHeadless.test_output_wrapping_40_and_56_cols) ... ok
+test_plain_exit_does_not_quit (tests.test_headless.TestHeadless.test_plain_exit_does_not_quit)
+Plain 'exit' without '/' is an unknown backend command, not a quit. ... ok
+test_slash_case_and_spaces (tests.test_headless.TestHeadless.test_slash_case_and_spaces) ... ok
+test_slash_clear (tests.test_headless.TestHeadless.test_slash_clear) ... ok
+test_slash_help (tests.test_headless.TestHeadless.test_slash_help) ... ok
+test_slash_input_never_reaches_parser (tests.test_headless.TestHeadless.test_slash_input_never_reaches_parser)
+Slash commands must not call the parser. ... ok
+test_slash_input_never_reaches_router (tests.test_headless.TestHeadless.test_slash_input_never_reaches_router)
+Slash commands must not call the parser or router. ... ok
+test_startup_shows_all_widgets (tests.test_headless.TestHeadless.test_startup_shows_all_widgets) ... ok
+test_toast_notify_say_preserve_case_40_cols (tests.test_headless.TestHeadless.test_toast_notify_say_preserve_case_40_cols) ... ok
+test_torch_on_off (tests.test_headless.TestHeadless.test_torch_on_off) ... ok
+test_unknown_slash_command (tests.test_headless.TestHeadless.test_unknown_slash_command) ... ok
+test_vibrate_command_40_cols (tests.test_headless.TestHeadless.test_vibrate_command_40_cols) ... ok
+test_vibrate_with_seconds_40_cols (tests.test_headless.TestHeadless.test_vibrate_with_seconds_40_cols) ... ok
+test_volume_commands_40_cols (tests.test_headless.TestHeadless.test_volume_commands_40_cols) ... ok
+test_volume_level_defaults_to_music_40_cols (tests.test_headless.TestHeadless.test_volume_level_defaults_to_music_40_cols) ... ok
+test_volume_media_alias_40_cols (tests.test_headless.TestHeadless.test_volume_media_alias_40_cols) ... ok
+test_wifi_command_40_cols (tests.test_headless.TestHeadless.test_wifi_command_40_cols) ... ok
+test_bad_args_rejected (tests.test_parser.TestParser.test_bad_args_rejected) ... ok
+test_battery (tests.test_parser.TestParser.test_battery) ... ok
+test_brightness_out_of_range (tests.test_parser.TestParser.test_brightness_out_of_range) ... ok
+test_brightness_valid (tests.test_parser.TestParser.test_brightness_valid) ... ok
+test_brightness_zero_and_max (tests.test_parser.TestParser.test_brightness_zero_and_max) ... ok
+test_case_insensitive (tests.test_parser.TestParser.test_case_insensitive) ... ok
+test_clip_get (tests.test_parser.TestParser.test_clip_get) ... ok
+test_clip_set_mixed_case (tests.test_parser.TestParser.test_clip_set_mixed_case) ... ok
+test_clip_set_no_text (tests.test_parser.TestParser.test_clip_set_no_text) ... ok
+test_clip_set_preserves_case (tests.test_parser.TestParser.test_clip_set_preserves_case) ... ok
+test_clip_unknown_subcommand (tests.test_parser.TestParser.test_clip_unknown_subcommand) ... ok
+test_empty_command (tests.test_parser.TestParser.test_empty_command) ... ok
+test_location (tests.test_parser.TestParser.test_location) ... ok
+test_notify_preserves_case (tests.test_parser.TestParser.test_notify_preserves_case) ... ok
+test_say_preserves_case (tests.test_parser.TestParser.test_say_preserves_case) ... ok
+test_text_command_no_text (tests.test_parser.TestParser.test_text_command_no_text) ... ok
+test_toast_preserves_case (tests.test_parser.TestParser.test_toast_preserves_case) ... ok
+test_torch_on_off (tests.test_parser.TestParser.test_torch_on_off) ... ok
+test_unknown_command (tests.test_parser.TestParser.test_unknown_command) ... ok
+test_vibrate (tests.test_parser.TestParser.test_vibrate) ... ok
+test_vibrate_seconds (tests.test_parser.TestParser.test_vibrate_seconds) ... ok
+test_vibrate_seconds_out_of_range (tests.test_parser.TestParser.test_vibrate_seconds_out_of_range) ... ok
+test_volume_case_insensitive_stream (tests.test_parser.TestParser.test_volume_case_insensitive_stream) ... ok
+test_volume_invalid_level (tests.test_parser.TestParser.test_volume_invalid_level) ... ok
+test_volume_invalid_stream (tests.test_parser.TestParser.test_volume_invalid_stream) ... ok
+test_volume_level_defaults_to_music (tests.test_parser.TestParser.test_volume_level_defaults_to_music) ... ok
+test_volume_media_alias (tests.test_parser.TestParser.test_volume_media_alias) ... ok
+test_volume_no_args (tests.test_parser.TestParser.test_volume_no_args) ... ok
+test_volume_set (tests.test_parser.TestParser.test_volume_set) ... ok
+test_wifi (tests.test_parser.TestParser.test_wifi) ... ok
+test_bad_args (tests.test_router.TestRouter.test_bad_args) ... ok
+test_battery (tests.test_router.TestRouter.test_battery) ... ok
+test_battery_platform_error (tests.test_router.TestRouter.test_battery_platform_error) ... ok
+test_brightness_platform_error (tests.test_router.TestRouter.test_brightness_platform_error) ... ok
+test_brightness_set (tests.test_router.TestRouter.test_brightness_set) ... ok
+test_clip_get (tests.test_router.TestRouter.test_clip_get) ... ok
+test_clip_platform_error (tests.test_router.TestRouter.test_clip_platform_error) ... ok
+test_clip_set (tests.test_router.TestRouter.test_clip_set) ... ok
+test_clip_set_preserves_case (tests.test_router.TestRouter.test_clip_set_preserves_case) ... ok
+test_core_has_no_termux_or_ui_imports (tests.test_router.TestRouter.test_core_has_no_termux_or_ui_imports)
+Boundary rule: core modules must not import textual or Termux packages. ... ok
+test_former_app_commands_are_unknown (tests.test_router.TestRouter.test_former_app_commands_are_unknown) ... ok
+test_location (tests.test_router.TestRouter.test_location) ... ok
+test_location_platform_error (tests.test_router.TestRouter.test_location_platform_error) ... ok
+test_notify (tests.test_router.TestRouter.test_notify) ... ok
+test_notify_preserves_case (tests.test_router.TestRouter.test_notify_preserves_case) ... ok
+test_say (tests.test_router.TestRouter.test_say) ... ok
+test_say_platform_error (tests.test_router.TestRouter.test_say_platform_error) ... ok
+test_say_preserves_case (tests.test_router.TestRouter.test_say_preserves_case) ... ok
+test_toast (tests.test_router.TestRouter.test_toast) ... ok
+test_toast_preserves_case (tests.test_router.TestRouter.test_toast_preserves_case) ... ok
+test_torch_on_off (tests.test_router.TestRouter.test_torch_on_off) ... ok
+test_torch_platform_error (tests.test_router.TestRouter.test_torch_platform_error) ... ok
+test_unknown_command (tests.test_router.TestRouter.test_unknown_command) ... ok
+test_vibrate (tests.test_router.TestRouter.test_vibrate) ... ok
+test_vibrate_platform_error (tests.test_router.TestRouter.test_vibrate_platform_error) ... ok
+test_vibrate_with_seconds (tests.test_router.TestRouter.test_vibrate_with_seconds) ... ok
+test_volume_get (tests.test_router.TestRouter.test_volume_get) ... ok
+test_volume_level_defaults_to_music (tests.test_router.TestRouter.test_volume_level_defaults_to_music) ... ok
+test_volume_media_alias (tests.test_router.TestRouter.test_volume_media_alias) ... ok
+test_volume_platform_error (tests.test_router.TestRouter.test_volume_platform_error) ... ok
+test_volume_set (tests.test_router.TestRouter.test_volume_set) ... ok
+test_wifi (tests.test_router.TestRouter.test_wifi) ... ok
+test_wifi_platform_error (tests.test_router.TestRouter.test_wifi_platform_error) ... ok
+test_usage_and_parse_errors (tests.test_step_a_golden.TestGoldenParseErrors.test_usage_and_parse_errors) ... ok
+test_command_failure_for_every_command (tests.test_step_a_golden.TestGoldenPlatformErrors.test_command_failure_for_every_command) ... ok
+test_invalid_json (tests.test_step_a_golden.TestGoldenPlatformErrors.test_invalid_json) ... ok
+test_json_error_key (tests.test_step_a_golden.TestGoldenPlatformErrors.test_json_error_key) ... ok
+test_missing_tools (tests.test_step_a_golden.TestGoldenPlatformErrors.test_missing_tools) ... ok
+test_nonzero_uses_stdout_when_stderr_empty (tests.test_step_a_golden.TestGoldenPlatformErrors.test_nonzero_uses_stdout_when_stderr_empty) ... ok
+test_photo_missing_or_empty_file_error (tests.test_step_a_golden.TestGoldenPlatformErrors.test_photo_missing_or_empty_file_error) ... ok
+test_play_missing_file (tests.test_step_a_golden.TestGoldenPlatformErrors.test_play_missing_file) ... ok
+test_record_stop_still_active (tests.test_step_a_golden.TestGoldenPlatformErrors.test_record_stop_still_active) ... ok
+test_timeouts_keep_exact_values (tests.test_step_a_golden.TestGoldenPlatformErrors.test_timeouts_keep_exact_values) ... ok
+test_battery (tests.test_step_a_golden.TestGoldenSuccess.test_battery) ... ok
+test_brightness (tests.test_step_a_golden.TestGoldenSuccess.test_brightness) ... ok
+test_clip_get (tests.test_step_a_golden.TestGoldenSuccess.test_clip_get) ... ok
+test_clip_get_empty (tests.test_step_a_golden.TestGoldenSuccess.test_clip_get_empty) ... ok
+test_clip_set (tests.test_step_a_golden.TestGoldenSuccess.test_clip_set) ... ok
+test_dialog_120s_timeout (tests.test_step_a_golden.TestGoldenSuccess.test_dialog_120s_timeout) ... ok
+test_dialog_answer_and_cancel (tests.test_step_a_golden.TestGoldenSuccess.test_dialog_answer_and_cancel) ... ok
+test_dialog_empty_ok_and_literal_cancelled_answer (tests.test_step_a_golden.TestGoldenSuccess.test_dialog_empty_ok_and_literal_cancelled_answer) ... ok
+test_listen (tests.test_step_a_golden.TestGoldenSuccess.test_listen) ... ok
+test_location (tests.test_step_a_golden.TestGoldenSuccess.test_location) ... ok
+test_media_pause_resume_stop (tests.test_step_a_golden.TestGoldenSuccess.test_media_pause_resume_stop) ... ok
+test_photo_back_and_front (tests.test_step_a_golden.TestGoldenSuccess.test_photo_back_and_front) ... ok
+test_play_share_open (tests.test_step_a_golden.TestGoldenSuccess.test_play_share_open) ... ok
+test_record_start_stop_and_exit (tests.test_step_a_golden.TestGoldenSuccess.test_record_start_stop_and_exit) ... ok
+test_toast_notify_say (tests.test_step_a_golden.TestGoldenSuccess.test_toast_notify_say) ... ok
+test_torch_on_off (tests.test_step_a_golden.TestGoldenSuccess.test_torch_on_off) ... ok
+test_vibrate (tests.test_step_a_golden.TestGoldenSuccess.test_vibrate) ... ok
+test_volume_default_and_alias (tests.test_step_a_golden.TestGoldenSuccess.test_volume_default_and_alias) ... ok
+test_volume_get (tests.test_step_a_golden.TestGoldenSuccess.test_volume_get) ... ok
+test_volume_set (tests.test_step_a_golden.TestGoldenSuccess.test_volume_set) ... ok
+test_wifi (tests.test_step_a_golden.TestGoldenSuccess.test_wifi) ... ok
+test_app_exit_stops_active_recording (tests.test_termux_platform.TestRecordAudioRouter.test_app_exit_stops_active_recording) ... ok
+test_record_start_message_uses_start_path (tests.test_termux_platform.TestRecordAudioRouter.test_record_start_message_uses_start_path) ... ok
+test_record_stop_fails_when_still_recording (tests.test_termux_platform.TestRecordAudioRouter.test_record_stop_fails_when_still_recording) ... ok
+test_record_stop_reports_file_started_and_does_not_build_new_name (tests.test_termux_platform.TestRecordAudioRouter.test_record_stop_reports_file_started_and_does_not_build_new_name) ... ok
+test_bad_json_raises_platform_error (tests.test_termux_platform.TestTermuxPlatform.test_bad_json_raises_platform_error) ... ok
+test_json_error_key_raises_platform_error (tests.test_termux_platform.TestTermuxPlatform.test_json_error_key_raises_platform_error)
+Termux:API returning {"error": ...} with exit 0 must raise PlatformError. ... ok
+test_missing_command_raises_clear_error (tests.test_termux_platform.TestTermuxPlatform.test_missing_command_raises_clear_error) ... ok
+test_nonzero_returncode_raises_platform_error (tests.test_termux_platform.TestTermuxPlatform.test_nonzero_returncode_raises_platform_error) ... ok
+test_timeout_kills_subprocess_and_mentions_both (tests.test_termux_platform.TestTermuxPlatform.test_timeout_kills_subprocess_and_mentions_both) ... ok
+test_get_battery_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_get_battery_argv) ... ok
+test_get_clipboard_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_get_clipboard_argv) ... ok
+test_get_location_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_get_location_argv) ... ok
+test_get_volume_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_get_volume_argv) ... ok
+test_get_wifi_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_get_wifi_argv) ... ok
+test_notify_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_notify_argv) ... ok
+test_open_file_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_open_file_argv) ... ok
+test_play_file_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_play_file_argv) ... ok
+test_play_pause_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_play_pause_argv) ... ok
+test_play_resume_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_play_resume_argv) ... ok
+test_play_stop_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_play_stop_argv) ... ok
+test_record_start_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_record_start_argv) ... ok
+test_record_stop_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_record_stop_argv) ... ok
+test_set_brightness_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_set_brightness_argv) ... ok
+test_set_clipboard_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_set_clipboard_argv) ... ok
+test_set_torch_off_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_set_torch_off_argv) ... ok
+test_set_torch_on_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_set_torch_on_argv) ... ok
+test_set_volume_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_set_volume_argv) ... ok
+test_share_file_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_share_file_argv) ... ok
+test_show_dialog_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_show_dialog_argv) ... ok
+test_speak_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_speak_argv) ... ok
+test_speech_to_text_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_speech_to_text_argv) ... ok
+test_take_photo_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_take_photo_argv) ... ok
+test_toast_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_toast_argv) ... ok
+test_vibrate_argv (tests.test_termux_platform.TestTermuxPlatformArgs.test_vibrate_argv) ... ok
+
+----------------------------------------------------------------------
+Ran 170 tests in 171.465s
+
+OK
