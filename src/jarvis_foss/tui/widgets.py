@@ -9,6 +9,14 @@ from rich.text import Text
 from textual.timer import Timer
 from textual.widgets import Label, RichLog, Static
 
+from jarvis_foss.tui.settings import (
+    DEFAULT_SPINNER_SPEED,
+    MAX_SPINNER_SPEED,
+    MIN_SPINNER_SPEED,
+    SPINNER_SPEED_SECONDS,
+    normalize_spinner_speed,
+    spinner_cycle_seconds,
+)
 from jarvis_foss.tui.theme import PALETTE
 
 #: The spinner head glyph and the fade of the five trail cells behind it.
@@ -16,12 +24,28 @@ SPINNER_HEAD_CELL = "■"
 SPINNER_OPACITIES = (1.0, 0.8, 0.6, 0.45, 0.3, 0.2)
 SPINNER_BODY_WIDTH = len(SPINNER_OPACITIES)  # head + 5 trail cells
 
-#: One left-to-right-and-back cycle lasts about 1.6s at any width.
-SPINNER_CYCLE_SECONDS = 1.6
+#: Level 10 (the original speed): one full cycle lasts about 1.6s.
+#: Every level uses the same frame interval, so cycle time is independent
+#: of the terminal width.
+SPINNER_CYCLE_SECONDS = SPINNER_SPEED_SECONDS[10]
 SPINNER_STEP_INTERVAL = 0.03
 SPINNER_CYCLE_FRAMES = max(
     1, round(SPINNER_CYCLE_SECONDS / SPINNER_STEP_INTERVAL)
 )
+
+
+def spinner_cycle_frames_for_level(
+    level: int, step_interval: float = SPINNER_STEP_INTERVAL
+) -> int:
+    """Return the number of animation frames for a spinner speed level."""
+    seconds = spinner_cycle_seconds(level)
+    return max(1, round(seconds / max(step_interval, 0.0001)))
+
+
+def _resolve_cycle_frames(cycle_frames: int | None) -> int:
+    if cycle_frames is None:
+        return SPINNER_CYCLE_FRAMES
+    return max(1, cycle_frames)
 
 
 @dataclass(frozen=True)
@@ -46,7 +70,9 @@ def spinner_left_head(width: int) -> int:
     return min(SPINNER_BODY_WIDTH - 1, width - 1)
 
 
-def spinner_cycle_head(tick: int, width: int) -> int:
+def spinner_cycle_head(
+    tick: int, width: int, cycle_frames: int | None = None
+) -> int:
     """Head column for a cycle tick (left -> right -> left)."""
     if width <= 0:
         return -1
@@ -54,8 +80,9 @@ def spinner_cycle_head(tick: int, width: int) -> int:
     right = width - 1
     if right <= left:
         return left
-    frame = tick % SPINNER_CYCLE_FRAMES
-    progress = frame / max(1, SPINNER_CYCLE_FRAMES - 1)
+    frames = _resolve_cycle_frames(cycle_frames)
+    frame = tick % frames
+    progress = frame / max(1, frames - 1)
     if progress <= 0.5:
         distance = progress * 2.0
     else:
@@ -74,12 +101,15 @@ def start_spinner_state(width: int) -> SpinnerState:
 
 
 def advance_spinner(
-    state: SpinnerState, width: int, running_count: int
+    state: SpinnerState,
+    width: int,
+    running_count: int,
+    cycle_frames: int | None = None,
 ) -> SpinnerState:
     """Advance the spinner state by one frame without any real-time I/O."""
     if state.phase == "hidden" or width <= 0:
         return state
-
+    frames = _resolve_cycle_frames(cycle_frames)
     left = spinner_left_head(width)
 
     if state.phase == "enter":
@@ -102,7 +132,7 @@ def advance_spinner(
 
     if state.phase == "cycle":
         tick = state.cycle_tick + 1
-        if tick >= SPINNER_CYCLE_FRAMES:
+        if tick >= frames:
             completed = state.completed_cycles + 1
             if running_count <= 0 and completed >= 1:
                 return SpinnerState(
@@ -119,7 +149,7 @@ def advance_spinner(
             )
         return SpinnerState(
             phase="cycle",
-            head=spinner_cycle_head(tick, width),
+            head=spinner_cycle_head(tick, width, frames),
             cycle_tick=tick,
             completed_cycles=state.completed_cycles,
         )
@@ -171,16 +201,17 @@ def spinner_cells(
 
 
 def spinner_frame(
-    state: SpinnerState, width: int
+    state: SpinnerState,
+    width: int,
+    cycle_frames: int | None = None,
 ) -> tuple[tuple[int, float], ...]:
     """Pure frame logic: map spinner state + width to visible cells."""
     if state.phase == "hidden" or width <= 0:
         return ()
+    frames = _resolve_cycle_frames(cycle_frames)
     if state.phase == "cycle":
-        head = spinner_cycle_head(state.cycle_tick, width)
-        direction = (
-            1 if state.cycle_tick <= SPINNER_CYCLE_FRAMES // 2 else -1
-        )
+        head = spinner_cycle_head(state.cycle_tick, width, frames)
+        direction = 1 if state.cycle_tick <= frames // 2 else -1
     elif state.phase == "enter":
         head = state.head
         direction = 1
@@ -238,7 +269,9 @@ class ActivitySpinner(Static):
 
     STEP_INTERVAL = SPINNER_STEP_INTERVAL
 
-    def __init__(self, **kwargs) -> None:
+    def __init__(
+        self, speed_level: int = DEFAULT_SPINNER_SPEED, **kwargs
+    ) -> None:
         kwargs.setdefault("markup", False)
         super().__init__("", **kwargs)
         self._state = SpinnerState()
@@ -246,6 +279,12 @@ class ActivitySpinner(Static):
         self._ready = True
         self._animating = False
         self._animation_timer: Timer | None = None
+        self._preview_requested = False
+        self._speed_level = DEFAULT_SPINNER_SPEED
+        self._cycle_seconds = spinner_cycle_seconds(DEFAULT_SPINNER_SPEED)
+        self._cycle_frames = SPINNER_CYCLE_FRAMES
+        self._step_interval = SPINNER_STEP_INTERVAL
+        self.set_speed_level(speed_level)
         self.display = False
 
     @property
@@ -256,10 +295,59 @@ class ActivitySpinner(Static):
     def is_animating(self) -> bool:
         return self._animating
 
+    @property
+    def speed_level(self) -> int:
+        return self._speed_level
+
+    @property
+    def cycle_seconds(self) -> float:
+        return self._cycle_seconds
+
+    @property
+    def cycle_frames(self) -> int:
+        return self._cycle_frames
+
+    @property
+    def step_interval(self) -> float:
+        return self._step_interval
+
+    def set_speed_level(self, level: int) -> None:
+        """Apply a speed level immediately (also affects a live spinner)."""
+        level = normalize_spinner_speed(level)
+        self._speed_level = level
+        self._cycle_seconds = spinner_cycle_seconds(level)
+        self._cycle_frames = spinner_cycle_frames_for_level(
+            level, self.STEP_INTERVAL
+        )
+        # Spread the selected cycle time evenly over the frames so every
+        # level lasts exactly its configured number of seconds.
+        self._step_interval = self._cycle_seconds / self._cycle_frames
+        if self._animating:
+            if self._animation_timer is not None:
+                self._animation_timer.stop()
+                self._animation_timer = self.set_interval(
+                    self._step_interval, self._tick
+                )
+            self._refresh_frame()
+
+    def preview_once(self) -> None:
+        """Run the spinner through one preview cycle, then hide it."""
+        if not self._ready:
+            self._preview_requested = True
+            return
+        if not self._animating:
+            self._start()
+
     def set_ready(self, ready: bool) -> None:
         """Allow/disallow starting while the input bar is still sliding."""
         self._ready = ready
-        if ready and self._running_count > 0 and not self._animating:
+        if not ready:
+            return
+        if self._preview_requested:
+            self._preview_requested = False
+            if not self._animating:
+                self._start()
+        elif self._running_count > 0 and not self._animating:
             self._start()
 
     def add_command(self) -> None:
@@ -277,6 +365,7 @@ class ActivitySpinner(Static):
         """Hide at once, stop the timer, and forget running commands."""
         self._running_count = 0
         self._ready = True
+        self._preview_requested = False
         self._stop_and_hide()
 
     def _render_width(self) -> int:
@@ -291,12 +380,18 @@ class ActivitySpinner(Static):
         if self._state.phase == "hidden":
             return -1
         if self._state.phase == "cycle":
-            return spinner_cycle_head(self._state.cycle_tick, self._render_width())
+            return spinner_cycle_head(
+                self._state.cycle_tick,
+                self._render_width(),
+                self._cycle_frames,
+            )
         return self._state.head
 
     def render(self) -> Text:
         width = self._render_width()
-        return build_spinner_text(spinner_frame(self._state, width), width)
+        return build_spinner_text(
+            spinner_frame(self._state, width, self._cycle_frames), width
+        )
 
     def _refresh_frame(self) -> None:
         self.refresh()
@@ -310,7 +405,7 @@ class ActivitySpinner(Static):
         if self._animation_timer is not None:
             self._animation_timer.stop()
         self._animation_timer = self.set_interval(
-            self.STEP_INTERVAL, self._tick
+            self._step_interval, self._tick
         )
 
     def _stop_and_hide(self) -> None:
@@ -326,7 +421,10 @@ class ActivitySpinner(Static):
             return
         width = self._render_width()
         next_state = advance_spinner(
-            self._state, width, self._running_count
+            self._state,
+            width,
+            self._running_count,
+            self._cycle_frames,
         )
         if next_state.phase == "hidden":
             self._stop_and_hide()
@@ -368,7 +466,10 @@ class KeyHints(Label):
 
 __all__ = [
     "ActivitySpinner",
+    "DEFAULT_SPINNER_SPEED",
     "KeyHints",
+    "MAX_SPINNER_SPEED",
+    "MIN_SPINNER_SPEED",
     "OutputLog",
     "SpinnerState",
     "SPINNER_BODY_WIDTH",
@@ -376,11 +477,14 @@ __all__ = [
     "SPINNER_CYCLE_SECONDS",
     "SPINNER_HEAD_CELL",
     "SPINNER_OPACITIES",
+    "SPINNER_SPEED_SECONDS",
     "SPINNER_STEP_INTERVAL",
     "advance_spinner",
     "build_spinner_text",
     "spinner_cells",
+    "spinner_cycle_frames_for_level",
     "spinner_cycle_head",
+    "spinner_cycle_seconds",
     "spinner_frame",
     "spinner_left_head",
     "start_spinner_state",

@@ -5,6 +5,12 @@ import json
 from jarvis_foss import __version__
 from jarvis_foss.core.router import CommandRouter
 from jarvis_foss.platforms.base import Platform
+from jarvis_foss.tui.customize import build_customize_menu
+from jarvis_foss.tui.settings import (
+    load_spinner_speed,
+    save_spinner_speed,
+    spinner_cycle_seconds,
+)
 from jarvis_foss.tui.theme import build_logo
 from jarvis_foss.tui.widgets import ActivitySpinner, KeyHints, OutputLog
 
@@ -26,6 +32,7 @@ HELP_TEXT = (
     "  /help   Show this help\n"
     "  /clear  Clear output log\n"
     "  /debug  Toggle debug mode\n"
+    "  /customize  Customize app\n"
     "  /exit   Quit Jarvis-FOSS\n"
     "\n"
     "Backend commands (type command):\n"
@@ -91,6 +98,10 @@ class MainScreen(Screen):
         self._submit_seq = 0
         self._slide_token = 0
         self._slide_in_progress = False
+        self._spinner_speed = load_spinner_speed()
+        self._menu = build_customize_menu(
+            self._menu_values, self._apply_menu_value
+        )
 
     def compose(self):
         yield Vertical(
@@ -101,7 +112,9 @@ class MainScreen(Screen):
         yield OutputLog(id="output")
         yield Container(
             Input(placeholder="Type a command... (/help)", id="command-input"),
-            ActivitySpinner(id="activity-spinner"),
+            ActivitySpinner(
+                speed_level=self._spinner_speed, id="activity-spinner"
+            ),
             id="input-bar",
         )
         yield KeyHints(id="key-hints")
@@ -191,10 +204,38 @@ class MainScreen(Screen):
         return stripped.split()[0].lower() if stripped else ""
 
     def _clear_to_home(self) -> None:
+        self._menu.close()
         self._router.clear_session()
         self.query_one("#activity-spinner", ActivitySpinner).reset()
         self.query_one("#output", OutputLog).clear()
         self._show_home()
+
+    def _menu_values(self) -> dict[str, object]:
+        return {"spinner_speed": self._spinner_speed}
+
+    def _apply_menu_value(self, key: str, value: int) -> list[str]:
+        if key != "spinner_speed":
+            return ["  Unknown setting."]
+        self._spinner_speed = value
+        spinner = self.query_one("#activity-spinner", ActivitySpinner)
+        spinner.set_speed_level(value)
+        error = save_spinner_speed(value)
+        seconds = spinner_cycle_seconds(value)
+        lines = [f"  Spinner speed set to {value} ({seconds:.1f}s)."]
+        if error:
+            lines.append(f"  {error}")
+        spinner.preview_once()
+        return lines
+
+    def _write_menu_lines(self, output: OutputLog, lines: list[str]) -> None:
+        for line in lines:
+            output.write_line(line)
+        output.scroll_end()
+
+    def _handle_menu_input(self, raw: str, output: OutputLog) -> None:
+        self._write_menu_lines(output, self._menu.handle(raw))
+        output.write_line("")
+        output.scroll_end()
 
     def _echo_if_late(
         self, output: OutputLog, raw: str, echo_seq: int
@@ -223,6 +264,7 @@ class MainScreen(Screen):
                 self._clear_to_home()
                 return
 
+            self._menu.close()
             self._echo_if_late(output, raw, echo_seq)
             if slash_name == "help":
                 output.write_line(HELP_TEXT)
@@ -231,6 +273,8 @@ class MainScreen(Screen):
                 output.write_line(
                     "Debug mode ON." if self._debug else "Debug mode OFF."
                 )
+            elif slash_name == "customize":
+                self._write_menu_lines(output, self._menu.open())
             elif slash_name == "exit":
                 self.app.exit()
             else:
@@ -271,20 +315,35 @@ class MainScreen(Screen):
         input_widget = self.query_one("#command-input", Input)
         raw = event.value
         input_widget.value = ""
+        slash_name = self._slash_name(raw)
 
-        if self._slash_name(raw) == "clear":
+        if slash_name is not None and self._menu.active:
+            self._menu.close()
+
+        if slash_name == "clear":
             self._clear_to_home()
             return
 
         self._submit_seq += 1
         echo_seq = self._submit_seq
 
+        if slash_name is None and self._menu.active:
+            if self._is_home:
+                self._begin_leaving_home()
+            else:
+                self._show_output()
+            output = self.query_one("#output", OutputLog)
+            output.write_line(f"> {raw}")
+            output.scroll_end()
+            self._handle_menu_input(raw, output)
+            return
+
         if self._is_home:
             self._begin_leaving_home()
         else:
             self._show_output()
 
-        if self._slash_name(raw) is None:
+        if slash_name is None:
             self.query_one("#activity-spinner", ActivitySpinner).add_command()
 
         output = self.query_one("#output", OutputLog)

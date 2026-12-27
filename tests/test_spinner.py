@@ -346,7 +346,14 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
 
     def _fast_spinner(self):
         return (
-            patch("jarvis_foss.tui.widgets.SPINNER_CYCLE_FRAMES", 6),
+            patch(
+                "jarvis_foss.tui.widgets.spinner_cycle_frames_for_level",
+                return_value=6,
+            ),
+            patch(
+                "jarvis_foss.tui.widgets.spinner_cycle_seconds",
+                return_value=0.03,
+            ),
             patch.object(ActivitySpinner, "STEP_INTERVAL", 0.005),
         )
 
@@ -357,8 +364,10 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                     battery=BatteryInfo(percentage=85, status="CHARGING")
                 )
                 app = JarvisApp(platform=platform)
-                cycle_patch, interval_patch = self._fast_spinner()
-                with cycle_patch, interval_patch:
+                cycle_patch, seconds_patch, interval_patch = (
+                    self._fast_spinner()
+                )
+                with cycle_patch, seconds_patch, interval_patch:
                     async with app.run_test(size=(cols, 20)) as pilot:
                         await pilot.pause(0.01)
                         self.app = app
@@ -434,8 +443,10 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                         self.assertIsNone(spinner._animation_timer)
 
     async def test_concurrent_commands_error_and_clear(self) -> None:
-        cycle_patch, interval_patch = self._fast_spinner()
-        with cycle_patch, interval_patch:
+        cycle_patch, seconds_patch, interval_patch = (
+            self._fast_spinner()
+        )
+        with cycle_patch, seconds_patch, interval_patch:
             async with self.app.run_test(size=(40, 20)) as pilot:
                 await pilot.pause(0.01)
                 screen = self.app.screen
@@ -504,8 +515,10 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(spinner.is_animating)
 
     async def test_resize_while_animating_40_and_56(self) -> None:
-        cycle_patch, interval_patch = self._fast_spinner()
-        with cycle_patch, interval_patch:
+        cycle_patch, seconds_patch, interval_patch = (
+            self._fast_spinner()
+        )
+        with cycle_patch, seconds_patch, interval_patch:
             async with self.app.run_test(size=(40, 20)) as pilot:
                 await pilot.pause(0.01)
                 screen = self.app.screen
