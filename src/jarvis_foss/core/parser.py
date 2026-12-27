@@ -81,6 +81,107 @@ def _request(
     )
 
 
+def _smart_request(
+    intent: str,
+    args: dict[str, Any],
+    rule: str,
+    text: str,
+) -> Request:
+    return Request(
+        intent=intent,
+        args=args,
+        source={"text": text, "rule": rule, "match": "smart"},
+    )
+
+
+def _resolve_brightness_value(descriptor: dict[str, Any]) -> int:
+    kind = descriptor.get("type")
+    if kind == "number":
+        return int(descriptor["value"])
+    if kind == "percent":
+        percent = int(descriptor["value"])
+        if not (0 <= percent <= 100):
+            raise ParseError("percent_range", {"kind": "percent_range", "value": percent})
+        return (percent * 255 + 50) // 100
+    if kind == "half":
+        return 128
+    if kind == "max":
+        return 255
+    if kind == "mute":
+        return 0
+    raise ParseError("invalid_argument", {"kind": "brightness_usage"})
+
+
+def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
+    intent = smart["intent"]
+    args = smart.get("args") or {}
+    rule = smart.get("rule") or "smart"
+
+    if intent == "torch.set":
+        return _smart_request(
+            intent, {"enabled": bool(args["enabled"])}, rule, text
+        )
+
+    if intent in ("battery.get", "volume.get"):
+        return _smart_request(intent, {}, rule, text)
+
+    if intent == "brightness.set":
+        level = _resolve_brightness_value(args["value"])
+        if not (0 <= level <= 255):
+            raise ParseError("brightness_range", {"kind": "brightness_range", "level": level})
+        return _smart_request(intent, {"level": level}, rule, text)
+
+    if intent == "vibrate":
+        descriptor = args["value"]
+        seconds = int(descriptor.get("value", 0))
+        if not (1 <= seconds <= 10):
+            raise ParseError("vibrate_range", {"kind": "vibrate_range", "seconds": seconds})
+        return _smart_request(intent, {"seconds": seconds}, rule, text)
+
+    if intent == "volume.set":
+        stream = args.get("stream", "music")
+        descriptor = args["value"]
+        kind = descriptor.get("type")
+        if kind == "number":
+            level = int(descriptor["value"])
+            if level < 0:
+                raise ParseError("volume_negative", {"kind": "volume_negative", "level": level})
+            return _smart_request(
+                intent, {"stream": stream, "level": level}, rule, text
+            )
+        if kind == "mute":
+            return _smart_request(
+                intent, {"stream": stream, "level": 0}, rule, text
+            )
+        if kind == "percent":
+            percent = int(descriptor["value"])
+            if not (0 <= percent <= 100):
+                raise ParseError("percent_range", {"kind": "percent_range", "value": percent})
+            relative_rule = f"volume.set.relative:percent:{percent}"
+            return _smart_request(
+                intent,
+                {"stream": stream, "level": 0},
+                relative_rule,
+                text,
+            )
+        if kind == "half":
+            return _smart_request(
+                intent,
+                {"stream": stream, "level": 0},
+                "volume.set.relative:half",
+                text,
+            )
+        if kind == "max":
+            return _smart_request(
+                intent,
+                {"stream": stream, "level": 0},
+                "volume.set.relative:max",
+                text,
+            )
+
+    return None
+
+
 def parse_command(raw: str) -> Request:
     """Parse raw command text into a validated Request envelope."""
     text = raw.strip()
@@ -95,17 +196,13 @@ def parse_command(raw: str) -> Request:
         tokens = normalize(text)
         smart = parse_smart(tokens)
         if smart:
-            if smart["intent"] == "noop":
-                raise ParseError("noop", {"kind": "noop"})
-            if smart["intent"] == "query_torch":
-                raise ParseError("query_torch", {"kind": "query_torch"})
-            
-            return Request(
-                intent=smart["intent"],
-                args=smart["args"],
-                source={"text": text, "rule": "torch.smart", "match": "smart"},
-            )
-        
+            intent = smart["intent"]
+            if intent == "noop" or intent.startswith("query_"):
+                raise ParseError(intent, {"kind": intent})
+            request = _build_smart_request(smart, text)
+            if request is not None:
+                return request
+
         # If that doesn't match, raise the ORIGINAL error.
         raise original_error
 

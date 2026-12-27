@@ -101,7 +101,24 @@ def format_parse_error(exc: Any) -> str:
         return "Okay, doing nothing."
     if kind == "query_torch":
         return "I can't check the torch state."
-    return str(getattr(exc, "details", None) or getattr(exc, "raw_message", "") or exc)
+    if kind == "query_volume":
+        return "I can't check the volume state."
+    if kind == "query_battery":
+        return "I can't check the battery state."
+    if kind == "query_brightness":
+        return "I can't check the brightness state."
+    if kind == "query_vibrate":
+        return "I can't check the vibration state."
+    if kind == "percent_range":
+        return (
+            f"Percentage {ctx.get('value', 0)} must be between 0 and 100."
+        )
+    return str(
+        getattr(exc, "details", None)
+        or getattr(exc, "raw_message", "")
+        or getattr(exc, "code", "")
+        or ""
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -207,6 +224,13 @@ def build_unexpected_error(intent: str, exc: Exception) -> dict[str, Any]:
     if intent.startswith("record."):
         return build_error("failed", f"Recording error: {exc}")
     return build_error("failed", str(exc))
+
+
+def build_volume_max_error(stream: str) -> dict[str, Any]:
+    return build_error(
+        "failed",
+        f"Could not read max volume for stream '{stream}'.",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -411,5 +435,6 @@ __all__ = [
     "build_error",
     "build_invalid_request_error",
     "build_unexpected_error",
+    "build_volume_max_error",
     "render_response",
 ]

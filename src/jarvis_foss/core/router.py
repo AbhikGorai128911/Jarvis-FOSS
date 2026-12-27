@@ -23,6 +23,7 @@ from jarvis_foss.core.responder import (
     build_parse_error,
     build_platform_error,
     build_unexpected_error,
+    build_volume_max_error,
 )
 from jarvis_foss.platforms.base import Platform, PlatformError
 
@@ -57,6 +58,71 @@ def _data(value: Any) -> Any:
     if is_dataclass(value) and not isinstance(value, type):
         return asdict(value)
     return value
+
+
+def _relative_volume_spec(request: Request) -> tuple[str, int | None] | None:
+    rule = str(request.source.get("rule", ""))
+    prefix = "volume.set.relative:"
+    if not rule.startswith(prefix):
+        return None
+    parts = rule[len(prefix):].split(":")
+    mode = parts[0]
+    if mode == "percent" and len(parts) == 2:
+        try:
+            return mode, int(parts[1])
+        except ValueError:
+            return None
+    if mode in ("half", "max") and len(parts) == 1:
+        return mode, None
+    return None
+
+
+def _stream_max_volume(volume_data: Any, stream: str) -> int | None:
+    entries = None
+    if isinstance(volume_data, dict):
+        entries = volume_data.get("streams")
+    elif isinstance(volume_data, list):
+        entries = volume_data
+
+    if isinstance(entries, list):
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("stream", "")).lower()
+            if name != stream:
+                continue
+            try:
+                return int(entry.get("max_volume"))
+            except (TypeError, ValueError):
+                return None
+
+    if isinstance(volume_data, str):
+        for line in volume_data.splitlines():
+            if ":" not in line or "/" not in line:
+                continue
+            name, rest = line.split(":", 1)
+            if name.strip().lower() != stream:
+                continue
+            tail = rest.strip().split("/", 1)[1].strip()
+            first = tail.split()[0] if tail else ""
+            try:
+                return int(first)
+            except ValueError:
+                return None
+    return None
+
+
+def _resolve_relative_level(
+    mode: str, percent: int | None, max_volume: int
+) -> int:
+    if mode == "max":
+        return max_volume
+    if mode == "half":
+        return (max_volume + 1) // 2
+    if mode == "percent":
+        value = percent or 0
+        return (value * max_volume + 50) // 100
+    return max_volume
 
 
 class CommandRouter:
@@ -129,6 +195,21 @@ class CommandRouter:
             elif intent == "volume.set":
                 stream = args["stream"]
                 level = int(args["level"])
+                relative = _relative_volume_spec(request)
+                if relative is not None:
+                    mode, percent = relative
+                    volume_data = await self._platform.get_volume()
+                    max_volume = _stream_max_volume(volume_data, stream)
+                    if max_volume is None:
+                        return _make_response(
+                            request.id,
+                            intent,
+                            False,
+                            error=build_volume_max_error(stream),
+                        )
+                    level = _resolve_relative_level(
+                        mode, percent, max_volume
+                    )
                 await self._platform.set_volume(stream, level)
                 data = {"stream": stream, "level": level}
             elif intent == "brightness.set":

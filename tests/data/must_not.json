@@ -1,0 +1,106 @@
+[
+  {
+    "text": "don't turn off the torch",
+    "reason": "negation"
+  },
+  {
+    "text": "do not turn on the light",
+    "reason": "negation"
+  },
+  {
+    "text": "never switch on the flashlight",
+    "reason": "negation"
+  },
+  {
+    "text": "don't check battery",
+    "reason": "negation"
+  },
+  {
+    "text": "do not check the battery",
+    "reason": "negation"
+  },
+  {
+    "text": "never check battery level",
+    "reason": "negation"
+  },
+  {
+    "text": "don't show volume",
+    "reason": "negation"
+  },
+  {
+    "text": "never show my volume",
+    "reason": "negation"
+  },
+  {
+    "text": "don't change the volume",
+    "reason": "negation"
+  },
+  {
+    "text": "do not set volume to 50 percent",
+    "reason": "negation"
+  },
+  {
+    "text": "never set the music volume to max",
+    "reason": "negation"
+  },
+  {
+    "text": "don't mute",
+    "reason": "negation"
+  },
+  {
+    "text": "don't mute the ring volume",
+    "reason": "negation"
+  },
+  {
+    "text": "never set brightness to 128",
+    "reason": "negation"
+  },
+  {
+    "text": "do not change the screen brightness",
+    "reason": "negation"
+  },
+  {
+    "text": "don't set brightness to 50 percent",
+    "reason": "negation"
+  },
+  {
+    "text": "never vibrate",
+    "reason": "negation"
+  },
+  {
+    "text": "don't vibrate for 5 seconds",
+    "reason": "negation"
+  },
+  {
+    "text": "do not vibrate",
+    "reason": "negation"
+  },
+  {
+    "text": "is the torch on?",
+    "reason": "question"
+  },
+  {
+    "text": "is the volume at max?",
+    "reason": "question"
+  },
+  {
+    "text": "is my battery full?",
+    "reason": "question"
+  },
+  {
+    "text": "is the brightness at max?",
+    "reason": "question"
+  },
+  {
+    "text": "is the screen brightness high?",
+    "reason": "question"
+  },
+  {
+    "text": "is the volume muted?",
+    "reason": "question"
+  },
+  {
+    "text": "is the torch turned on?",
+    "reason": "question"
+  }
+]

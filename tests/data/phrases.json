@@ -1,0 +1,821 @@
+[
+  {
+    "text": "what's my battery at",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "how much battery is left",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "battery level",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "check battery",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "what is my battery at",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "what's the battery at",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "how much battery is left?",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "check the battery",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "check my battery",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "battery level?",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "jarvis check battery",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "please check battery",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "what's the volume",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "show volume",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "what's my volume",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "what is the volume",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "show the volume",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "show my volume",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "what's the volume?",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "jarvis show volume",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "please show volume",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "what's my volume?",
+    "intent": "volume.get",
+    "argv": [
+      [
+        "termux-volume"
+      ]
+    ]
+  },
+  {
+    "text": "set volume to 7",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "music",
+        "7"
+      ]
+    ]
+  },
+  {
+    "text": "change the music volume to 5",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "music",
+        "5"
+      ]
+    ]
+  },
+  {
+    "text": "put my ring volume to 3",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "ring",
+        "3"
+      ]
+    ]
+  },
+  {
+    "text": "set the volume to five",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "music",
+        "5"
+      ]
+    ]
+  },
+  {
+    "text": "change alarm volume to ten",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "alarm",
+        "10"
+      ]
+    ]
+  },
+  {
+    "text": "put the notification volume to 4",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "notification",
+        "4"
+      ]
+    ]
+  },
+  {
+    "text": "set my call volume to 2",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "call",
+        "2"
+      ]
+    ]
+  },
+  {
+    "text": "set volume to 50 percent",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume"
+      ],
+      [
+        "termux-volume",
+        "music",
+        "8"
+      ]
+    ]
+  },
+  {
+    "text": "change the notification volume to 25%",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume"
+      ],
+      [
+        "termux-volume",
+        "notification",
+        "4"
+      ]
+    ]
+  },
+  {
+    "text": "set volume to half",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume"
+      ],
+      [
+        "termux-volume",
+        "music",
+        "8"
+      ]
+    ]
+  },
+  {
+    "text": "put the system volume to max",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume"
+      ],
+      [
+        "termux-volume",
+        "system",
+        "15"
+      ]
+    ]
+  },
+  {
+    "text": "set the call volume to full",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume"
+      ],
+      [
+        "termux-volume",
+        "call",
+        "15"
+      ]
+    ]
+  },
+  {
+    "text": "mute",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "music",
+        "0"
+      ]
+    ]
+  },
+  {
+    "text": "mute the music volume",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "music",
+        "0"
+      ]
+    ]
+  },
+  {
+    "text": "mute the ring volume",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "ring",
+        "0"
+      ]
+    ]
+  },
+  {
+    "text": "set volume to mute",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "music",
+        "0"
+      ]
+    ]
+  },
+  {
+    "text": "put my alarm volume to 20 percent",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume"
+      ],
+      [
+        "termux-volume",
+        "alarm",
+        "3"
+      ]
+    ]
+  },
+  {
+    "text": "put the alarm volume to 50%",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume"
+      ],
+      [
+        "termux-volume",
+        "alarm",
+        "8"
+      ]
+    ]
+  },
+  {
+    "text": "set brightness to 128",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "128"
+      ]
+    ]
+  },
+  {
+    "text": "set the screen brightness to 50 percent",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "128"
+      ]
+    ]
+  },
+  {
+    "text": "set my brightness to half",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "128"
+      ]
+    ]
+  },
+  {
+    "text": "screen brightness to max",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "255"
+      ]
+    ]
+  },
+  {
+    "text": "set brightness to max",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "255"
+      ]
+    ]
+  },
+  {
+    "text": "set screen brightness to full",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "255"
+      ]
+    ]
+  },
+  {
+    "text": "brightness to 100",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "100"
+      ]
+    ]
+  },
+  {
+    "text": "set the brightness to 0",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "0"
+      ]
+    ]
+  },
+  {
+    "text": "set my screen brightness to 25%",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "64"
+      ]
+    ]
+  },
+  {
+    "text": "set screen brightness to 75%",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "191"
+      ]
+    ]
+  },
+  {
+    "text": "brightness half",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "128"
+      ]
+    ]
+  },
+  {
+    "text": "brightness max",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "255"
+      ]
+    ]
+  },
+  {
+    "text": "set brightness to zero",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "0"
+      ]
+    ]
+  },
+  {
+    "text": "set screen brightness to fifty percent",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "128"
+      ]
+    ]
+  },
+  {
+    "text": "my screen brightness to 100 percent",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "255"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate for 3 seconds",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "3000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate 2 seconds",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "2000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate for 5",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "5000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate for one second",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "1000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate for two seconds",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "2000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate for ten seconds",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "10000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate 1 second",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "1000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate for 10",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "10000"
+      ]
+    ]
+  },
+  {
+    "text": "please vibrate for 4 seconds",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "4000"
+      ]
+    ]
+  },
+  {
+    "text": "jarvis vibrate for 6 seconds",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "6000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate for five seconds",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "5000"
+      ]
+    ]
+  },
+  {
+    "text": "vibrate for seven",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "7000"
+      ]
+    ]
+  },
+  {
+    "text": "please turn the flashlight on",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "on"
+      ]
+    ]
+  },
+  {
+    "text": "switch off the light",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "can you turn on my torch?",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "on"
+      ]
+    ]
+  },
+  {
+    "text": "i would like the torch to be turned off",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "torch must turn off now",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "can the torch be turned off",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "torch on",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "on"
+      ]
+    ]
+  },
+  {
+    "text": "torch off",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "turn on flash light",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "on"
+      ]
+    ]
+  },
+  {
+    "text": "turn the torch off",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "switch my flashlight off",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "could you turn off the torch",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  }
+]
