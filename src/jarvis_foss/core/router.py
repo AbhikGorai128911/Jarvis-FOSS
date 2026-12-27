@@ -16,6 +16,7 @@ from jarvis_foss.core.envelope import (
     Response,
     next_request_id,
 )
+from jarvis_foss.core.nlu.fuzzy import correct_typos
 from jarvis_foss.core.parser import ParseError, parse_command
 from jarvis_foss.core.responder import (
     build_error,
@@ -24,6 +25,18 @@ from jarvis_foss.core.responder import (
     build_platform_error,
     build_unexpected_error,
     build_volume_max_error,
+    followup_prompt,
+    format_cancelled,
+    format_fuzzy_confirmation,
+)
+from jarvis_foss.core.session import (
+    ConversationSession,
+    FuzzyConfirmation,
+    classify_followup,
+    is_cancel,
+    is_direct_fuzzy,
+    is_yes,
+    resolve_followup,
 )
 from jarvis_foss.platforms.base import Platform, PlatformError
 
@@ -130,6 +143,62 @@ class CommandRouter:
 
     def __init__(self, platform: Platform) -> None:
         self._platform = platform
+        self._session = ConversationSession()
+
+    @property
+    def session(self) -> ConversationSession:
+        """Conversation state for follow-ups and typo confirmations."""
+        return self._session
+
+    def clear_session(self) -> None:
+        """Drop any pending follow-up or confirmation (/clear)."""
+        self._session.clear()
+
+    reset_session = clear_session
+
+    @staticmethod
+    def _session_response(intent: str, message: str) -> Response:
+        return _make_response(
+            next_request_id(),
+            intent,
+            True,
+            data={"message": message},
+        )
+
+    @staticmethod
+    def _parse_error_response(exc: ParseError) -> Response:
+        return _make_response(
+            next_request_id(),
+            "",
+            False,
+            error=build_parse_error(exc),
+        )
+
+    async def _execute_or_confirm(
+        self, raw: str, request: Request
+    ) -> Response:
+        if (
+            request.source.get("match") == "fuzzy"
+            and not is_direct_fuzzy(request)
+        ):
+            text = raw.strip()
+            correction = correct_typos(text)
+            label = (
+                correction.corrected_text
+                if correction is not None
+                else text
+            )
+            self._session.set_confirmation(
+                FuzzyConfirmation(
+                    request=request,
+                    corrected_text=label,
+                    original_text=text,
+                )
+            )
+            return self._session_response(
+                "session.confirm", format_fuzzy_confirmation(label)
+            )
+        return await self.execute(request)
 
     async def execute(self, request: Request) -> Response:
         """Validate and execute a Request envelope, always returning a Response."""
@@ -160,18 +229,62 @@ class CommandRouter:
     async def execute_raw(self, raw: str) -> Response:
         """Parse raw typed text into a Request and execute it.
 
-        A parse error becomes an error Response.
+        Pending follow-up questions and typo confirmations consume the next
+        line before normal parsing. A parse error becomes an error Response.
         """
+        stripped = raw.strip()
+        if stripped.startswith("/"):
+            name = stripped.lstrip("/").strip().split()
+            if name and name[0].lower() == "clear":
+                self._session.clear()
+
+        if self._session.confirmation is not None:
+            if is_cancel(raw):
+                self._session.clear()
+                return self._session_response(
+                    "session.cancel", format_cancelled()
+                )
+            if is_yes(raw):
+                request = self._session.confirmation.request
+                self._session.clear()
+                return await self.execute(request)
+            try:
+                request = parse_command(raw)
+            except ParseError as exc:
+                return self._parse_error_response(exc)
+            self._session.clear()
+            return await self._execute_or_confirm(raw, request)
+
+        if self._session.followup is not None:
+            if is_cancel(raw):
+                self._session.clear()
+                return self._session_response(
+                    "session.cancel", format_cancelled()
+                )
+            followup = self._session.followup
+            request = resolve_followup(followup, raw)
+            if request is not None:
+                self._session.clear()
+                return await self.execute(request)
+            try:
+                request = parse_command(raw)
+            except ParseError as exc:
+                return self._parse_error_response(exc)
+            self._session.clear()
+            return await self._execute_or_confirm(raw, request)
+
         try:
             request = parse_command(raw)
         except ParseError as exc:
-            return _make_response(
-                next_request_id(),
-                "",
-                False,
-                error=build_parse_error(exc),
-            )
-        return await self.execute(request)
+            followup = classify_followup(raw)
+            if followup is not None:
+                self._session.set_followup(followup)
+                return self._session_response(
+                    "session.followup",
+                    followup_prompt(followup.kind),
+                )
+            return self._parse_error_response(exc)
+        return await self._execute_or_confirm(raw, request)
 
     async def _dispatch(self, request: Request) -> Response:
         intent = request.intent

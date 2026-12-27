@@ -3522,5 +3522,56 @@
         "termux-clipboard-get"
       ]
     ]
+  },
+  {
+    "text": "can the toech be turned off",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "batery",
+    "intent": "battery.get",
+    "argv": [
+      [
+        "termux-battery-status"
+      ]
+    ]
+  },
+  {
+    "text": "set the volum to 8",
+    "intent": "volume.set",
+    "argv": [
+      [
+        "termux-volume",
+        "music",
+        "8"
+      ]
+    ]
+  },
+  {
+    "text": "set brightnes to 128",
+    "intent": "brightness.set",
+    "argv": [
+      [
+        "termux-brightness",
+        "128"
+      ]
+    ]
+  },
+  {
+    "text": "vibrte for 3 seconds",
+    "intent": "vibrate",
+    "argv": [
+      [
+        "termux-vibrate",
+        "-d",
+        "3000"
+      ]
+    ]
   }
 ]

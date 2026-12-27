@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from jarvis_foss.core.envelope import Request
+from jarvis_foss.core.nlu.fuzzy import correct_typos
 from jarvis_foss.core.nlu.normalize import analyze
 from jarvis_foss.core.nlu.match import parse_smart, parse_smart_payload
 
@@ -226,7 +227,15 @@ def parse_command(raw: str) -> Request:
     text = raw.strip()
     if not text:
         raise ParseError("missing_argument", {"kind": "empty"})
+    return _parse_command(text, text, allow_fuzzy=True)
 
+
+def _parse_command(
+    text: str,
+    original_text: str,
+    *,
+    allow_fuzzy: bool,
+) -> Request:
     aligned = analyze(text)
     tokens = list(aligned.tokens)
     if _is_location_share(tokens):
@@ -255,6 +264,35 @@ def parse_command(raw: str) -> Request:
             request = _build_smart_request(smart, text)
             if request is not None:
                 return request
+
+        # If that doesn't match, try a single-edit typo correction.
+        if allow_fuzzy:
+            correction = correct_typos(text, aligned)
+            if (
+                correction is not None
+                and correction.corrected_text != text
+            ):
+                try:
+                    corrected = _parse_command(
+                        correction.corrected_text,
+                        original_text,
+                        allow_fuzzy=False,
+                    )
+                except ParseError as corrected_error:
+                    kind = corrected_error.context.get("kind")
+                    if (
+                        corrected_error.code == "noop"
+                        or kind == "noop"
+                        or corrected_error.code.startswith("query_")
+                    ):
+                        raise corrected_error
+                    raise original_error
+                corrected.source = {
+                    "text": original_text,
+                    "rule": corrected.source["rule"],
+                    "match": "fuzzy",
+                }
+                return corrected
 
         # If that doesn't match, raise the ORIGINAL error.
         raise original_error

@@ -75,8 +75,10 @@ def _validate_source(source: Any) -> None:
         raise EnvelopeValidationError("source.text must be a string")
     if not isinstance(source.get("rule"), str):
         raise EnvelopeValidationError("source.rule must be a string")
-    if source.get("match") not in ("exact", "smart"):
-        raise EnvelopeValidationError("source.match must be 'exact' or 'smart'")
+    if source.get("match") not in ("exact", "smart", "fuzzy"):
+        raise EnvelopeValidationError(
+            "source.match must be 'exact', 'smart' or 'fuzzy'"
+        )
 
 
 @dataclass
@@ -140,6 +142,26 @@ class Request:
                 raise EnvelopeValidationError(
                     f"Missing request field: {required}",
                     code="missing_argument",
+                )
+        source = data.get("source")
+        if (
+            isinstance(source, dict)
+            and source.get("match") == "fuzzy"
+            and isinstance(source.get("text"), str)
+        ):
+            # A fuzzy envelope whose text already parses exactly is not fuzzy.
+            from jarvis_foss.core.parser import ParseError, parse_command
+
+            try:
+                parsed = parse_command(source["text"])
+            except ParseError:
+                parsed = None
+            if (
+                parsed is not None
+                and parsed.source.get("match") == "exact"
+            ):
+                raise EnvelopeValidationError(
+                    "source.match 'fuzzy' not valid for exact text"
                 )
         return cls(
             v=data["v"],

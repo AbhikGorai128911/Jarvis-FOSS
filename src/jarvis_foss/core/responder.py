@@ -12,6 +12,35 @@ from jarvis_foss.core.parser import VOLUME_STREAMS
 
 
 # ---------------------------------------------------------------------------
+# Conversation prompts (follow-ups and typo confirmation)
+# ---------------------------------------------------------------------------
+
+FOLLOWUP_MESSAGES = {
+    "volume": "What volume level?",
+    "brightness": "What brightness (0-255)?",
+    "torch": "On or off?",
+}
+
+FUZZY_CONFIRMATION_TEMPLATE = "Did you mean: {command}?"
+CANCELLED_MESSAGE = "Cancelled."
+
+
+def followup_prompt(kind: str) -> str:
+    """Return the follow-up question for a missing-argument command."""
+    return FOLLOWUP_MESSAGES.get(kind, "")
+
+
+def format_fuzzy_confirmation(command: str) -> str:
+    """Return the confirmation question for a typo-corrected command."""
+    return FUZZY_CONFIRMATION_TEMPLATE.format(command=command)
+
+
+def format_cancelled() -> str:
+    """Return the short acknowledgement after dropping a pending prompt."""
+    return CANCELLED_MESSAGE
+
+
+# ---------------------------------------------------------------------------
 # Parse errors
 # ---------------------------------------------------------------------------
 
@@ -292,6 +321,11 @@ def render_response(response: Response) -> str:
     intent = response.intent
     data = response.data
 
+    if intent in ("session.followup", "session.confirm", "session.cancel"):
+        if isinstance(data, dict):
+            return str(data.get("message", ""))
+        return str(data) if data is not None else ""
+
     if intent == "battery.get":
         return _battery_detail(data)
 
@@ -440,6 +474,12 @@ def render_response(response: Response) -> str:
 
 
 __all__ = [
+    "CANCELLED_MESSAGE",
+    "FOLLOWUP_MESSAGES",
+    "FUZZY_CONFIRMATION_TEMPLATE",
+    "followup_prompt",
+    "format_cancelled",
+    "format_fuzzy_confirmation",
     "format_parse_error",
     "format_platform_error",
     "build_parse_error",

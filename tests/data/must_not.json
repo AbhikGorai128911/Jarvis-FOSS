@@ -402,5 +402,17 @@
   {
     "text": "can you share my location",
     "reason": "safety"
+  },
+  {
+    "text": "don't turn on the toech",
+    "reason": "negation"
+  },
+  {
+    "text": "never set the volum to 8",
+    "reason": "negation"
+  },
+  {
+    "text": "do not change the brightnes",
+    "reason": "negation"
   }
 ]

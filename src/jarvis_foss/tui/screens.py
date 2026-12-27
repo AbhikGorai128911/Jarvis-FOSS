@@ -99,6 +99,7 @@ class MainScreen(Screen):
 
     def action_clear(self) -> None:
         """Clear output log and bring the home logo back."""
+        self._router.clear_session()
         self.query_one("#output", OutputLog).clear()
         self._show_home()
 
@@ -117,6 +118,7 @@ class MainScreen(Screen):
             name = stripped.split()[0].lower() if stripped else ""
 
             if name == "clear":
+                self._router.clear_session()
                 output.clear()
                 self._show_home()
                 output.write_line("")
