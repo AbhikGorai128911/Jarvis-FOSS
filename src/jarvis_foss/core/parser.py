@@ -9,8 +9,8 @@ from __future__ import annotations
 from typing import Any
 
 from jarvis_foss.core.envelope import Request
-from jarvis_foss.core.nlu.normalize import normalize
-from jarvis_foss.core.nlu.match import parse_smart
+from jarvis_foss.core.nlu.normalize import analyze
+from jarvis_foss.core.nlu.match import parse_smart, parse_smart_payload
 
 SUPPORTED_COMMANDS = (
     "battery",
@@ -147,8 +147,25 @@ def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
         "media.resume",
         "media.stop",
         "speech.listen",
+        "clipboard.get",
     ):
         return _smart_request(intent, {}, rule, text)
+
+    if intent in (
+        "toast.show",
+        "notification.show",
+        "speech.say",
+        "clipboard.set",
+    ):
+        return _smart_request(intent, {"text": args["text"]}, rule, text)
+
+    if intent in ("file.share", "file.open", "media.play"):
+        return _smart_request(intent, {"path": args["path"]}, rule, text)
+
+    if intent == "dialog.ask":
+        return _smart_request(
+            intent, {"question": args["question"]}, rule, text
+        )
 
     if intent == "photo.take":
         camera = args.get("camera", "back")
@@ -210,15 +227,26 @@ def parse_command(raw: str) -> Request:
     if not text:
         raise ParseError("missing_argument", {"kind": "empty"})
 
-    tokens = normalize(text)
+    aligned = analyze(text)
+    tokens = list(aligned.tokens)
     if _is_location_share(tokens):
         raise ParseError("noop", {"kind": "noop"})
 
     # FLOW: exact parser first, unchanged.
     try:
-        return _exact_parse(text)
+        exact = _exact_parse(text)
     except ParseError as original_error:
         # Only if it raises ParseError, try the smart parser.
+        if original_error.context.get("kind") != "play_reserved":
+            smart_payload = parse_smart_payload(aligned, text)
+            if smart_payload:
+                intent = smart_payload["intent"]
+                if intent == "noop":
+                    raise ParseError("noop", {"kind": "noop"})
+                request = _build_smart_request(smart_payload, text)
+                if request is not None:
+                    return request
+
         smart = parse_smart(tokens)
         if smart:
             intent = smart["intent"]
@@ -230,6 +258,19 @@ def parse_command(raw: str) -> Request:
 
         # If that doesn't match, raise the ORIGINAL error.
         raise original_error
+
+    # "notify me <text>" uses the smart notification grammar, not exact
+    # notify text that would otherwise include the word "me".
+    if tokens[:2] == ["notify", "me"]:
+        smart_payload = parse_smart_payload(aligned, text)
+        if smart_payload and smart_payload["intent"] != "noop":
+            request = _build_smart_request(smart_payload, text)
+            if request is not None:
+                return request
+        raise ParseError(
+            "missing_argument", {"kind": "usage_text", "command": "notify"}
+        )
+    return exact
 
 
 def _exact_parse(text: str) -> Request:

@@ -270,5 +270,137 @@
   {
     "text": "send my location",
     "reason": "safety"
+  },
+  {
+    "text": "don't copy this to clipboard",
+    "reason": "negation"
+  },
+  {
+    "text": "do not copy secret to clipboard",
+    "reason": "negation"
+  },
+  {
+    "text": "never copy hello to clipboard",
+    "reason": "negation"
+  },
+  {
+    "text": "please don't copy this to clipboard",
+    "reason": "negation"
+  },
+  {
+    "text": "don't say hello",
+    "reason": "negation"
+  },
+  {
+    "text": "never say anything",
+    "reason": "negation"
+  },
+  {
+    "text": "don't show a toast saying hi",
+    "reason": "negation"
+  },
+  {
+    "text": "never display a toast saying hi",
+    "reason": "negation"
+  },
+  {
+    "text": "do not notify me hello",
+    "reason": "negation"
+  },
+  {
+    "text": "never send a notification saying hi",
+    "reason": "negation"
+  },
+  {
+    "text": "don't ask me anything",
+    "reason": "negation"
+  },
+  {
+    "text": "never prompt me hello",
+    "reason": "negation"
+  },
+  {
+    "text": "don't play README.md",
+    "reason": "negation"
+  },
+  {
+    "text": "never share README.md",
+    "reason": "negation"
+  },
+  {
+    "text": "do not open README.md",
+    "reason": "negation"
+  },
+  {
+    "text": "please don't play README.md",
+    "reason": "negation"
+  },
+  {
+    "text": "please say",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "show a toast saying",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "show a toast",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "notify me",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "copy to clipboard",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "copy \"\" to clipboard",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "ask me",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "ask me a question",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "please play",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "please share",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "please open",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "please play \"\"",
+    "reason": "missing_payload"
+  },
+  {
+    "text": "copy this",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "clipboard",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "is the clipboard empty?",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "please send my location",
+    "reason": "safety"
+  },
+  {
+    "text": "can you share my location",
+    "reason": "safety"
   }
 ]

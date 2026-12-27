@@ -18,7 +18,7 @@ CONTRACTIONS = {
 
 # Leading/filler words and phrases dropped during normalization.
 DROP_WORDS = ("please", "jarvis")
-DROP_PHRASES = ("can you", "could you")
+DROP_PHRASES = ("can you", "could you", "would you", "will you")
 
 # Torch synonyms: each entry may be one or more tokens.
 TORCH = ("torch", "flashlight", "flash light", "light")
@@ -77,6 +77,21 @@ DOMAIN_WORDS = (
     "listening",
     "speech",
     "dictation",
+    "say",
+    "speak",
+    "toast",
+    "notify",
+    "notification",
+    "copy",
+    "clipboard",
+    "paste",
+    "ask",
+    "dialog",
+    "question",
+    "share",
+    "send",
+    "open",
+    "file",
 )
 
 # Extra grammar vocabulary for the extended smart commands.
@@ -701,4 +716,284 @@ PATTERNS = (
             {"kind": "literal", "word": "dictation"},
         ),
     },
+    # --- clipboard.get (strict grammar) ---
+    {
+        "rule": "clipboard.smart.what_is",
+        "intent": "clipboard.get",
+        "elements": (
+            {"kind": "literal", "word": "what"},
+            {"kind": "literal", "word": "is"},
+            {"kind": "optional", "words": ("in", "on", "inside")},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "literal", "word": "clipboard"},
+        ),
+    },
 )
+
+# --- free-text and path commands -------------------------------------------
+# Each pattern matches grammar tokens at the start (and optionally at the end)
+# while the payload itself comes from the original raw text between them.
+_TOAST_VERBS = ("show", "display", "make", "create", "give", "pop up")
+_NOTIFICATION_VERBS = (
+    "send",
+    "show",
+    "display",
+    "give",
+    "push",
+    "create",
+    "make",
+    "pop up",
+)
+_SAY_CONNECTORS = (
+    "saying",
+    "that says",
+    "which says",
+    "that reads",
+    "which reads",
+    "reading",
+    "with the text",
+    "with text",
+    "with the message",
+    "with message",
+)
+_DIALOG_VERBS = ("show", "display", "open", "pop up", "bring up")
+_DIALOG_CONNECTORS = (
+    "asking",
+    "saying",
+    "that asks",
+    "which asks",
+    "that says",
+    "which says",
+    "with the text",
+    "with text",
+)
+
+PAYLOAD_PATTERNS = (
+    # --- toast.show ---
+    {
+        "rule": "toast.smart.show_saying",
+        "intent": "toast.show",
+        "arg": "text",
+        "prefix": (
+            {"kind": "synonym", "phrases": _TOAST_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("a", "an", "the")},
+            {"kind": "literal", "word": "toast"},
+            {"kind": "optional", "words": ("message",)},
+            {"kind": "synonym", "phrases": _SAY_CONNECTORS},
+        ),
+    },
+    {
+        "rule": "toast.smart.show",
+        "intent": "toast.show",
+        "arg": "text",
+        "prefix": (
+            {"kind": "synonym", "phrases": _TOAST_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("a", "an", "the")},
+            {"kind": "literal", "word": "toast"},
+            {"kind": "optional", "words": ("message",)},
+        ),
+    },
+    {
+        "rule": "toast.smart.bare",
+        "intent": "toast.show",
+        "arg": "text",
+        "prefix": ({"kind": "literal", "word": "toast"},),
+    },
+    # --- notification.show ---
+    {
+        "rule": "notification.smart.notify_saying",
+        "intent": "notification.show",
+        "arg": "text",
+        "prefix": (
+            {"kind": "literal", "word": "notify"},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "synonym", "phrases": _SAY_CONNECTORS},
+        ),
+    },
+    {
+        "rule": "notification.smart.notify",
+        "intent": "notification.show",
+        "arg": "text",
+        "prefix": (
+            {"kind": "literal", "word": "notify"},
+            {"kind": "optional", "words": ("me",)},
+        ),
+    },
+    {
+        "rule": "notification.smart.saying",
+        "intent": "notification.show",
+        "arg": "text",
+        "prefix": (
+            {"kind": "synonym", "phrases": _NOTIFICATION_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("a", "an", "the")},
+            {"kind": "literal", "word": "notification"},
+            {"kind": "synonym", "phrases": _SAY_CONNECTORS},
+        ),
+    },
+    {
+        "rule": "notification.smart.show",
+        "intent": "notification.show",
+        "arg": "text",
+        "prefix": (
+            {"kind": "synonym", "phrases": _NOTIFICATION_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("a", "an", "the")},
+            {"kind": "literal", "word": "notification"},
+        ),
+    },
+    # --- speech.say ---
+    {
+        "rule": "speech.smart.say",
+        "intent": "speech.say",
+        "arg": "text",
+        "prefix": (
+            {"kind": "synonym", "phrases": ("say", "speak")},
+        ),
+    },
+    {
+        "rule": "speech.smart.say_out_loud",
+        "intent": "speech.say",
+        "arg": "text",
+        "prefix": (
+            {"kind": "synonym", "phrases": ("say", "speak")},
+            {"kind": "literal", "word": "out"},
+            {"kind": "literal", "word": "loud"},
+        ),
+    },
+    {
+        "rule": "speech.smart.say_aloud",
+        "intent": "speech.say",
+        "arg": "text",
+        "prefix": (
+            {"kind": "synonym", "phrases": ("say", "speak")},
+            {"kind": "literal", "word": "aloud"},
+        ),
+    },
+    # --- clipboard.set (strict grammar) ---
+    {
+        "rule": "clipboard.smart.copy_to",
+        "intent": "clipboard.set",
+        "arg": "text",
+        "prefix": (
+            {"kind": "literal", "word": "copy"},
+        ),
+        "suffix": (
+            {"kind": "literal", "word": "to"},
+            {"kind": "optional", "words": ("the", "my", "your", "a", "an")},
+            {"kind": "literal", "word": "clipboard"},
+        ),
+    },
+    # --- file.share ---
+    {
+        "rule": "file.smart.share",
+        "intent": "file.share",
+        "arg": "path",
+        "prefix": (
+            {"kind": "synonym", "phrases": ("share", "send")},
+        ),
+    },
+    # --- file.open ---
+    {
+        "rule": "file.smart.open",
+        "intent": "file.open",
+        "arg": "path",
+        "prefix": (
+            {"kind": "synonym", "phrases": ("open", "launch")},
+            {"kind": "optional", "words": ("up",)},
+        ),
+    },
+    # --- media.play ---
+    {
+        "rule": "media.smart.play",
+        "intent": "media.play",
+        "arg": "path",
+        "prefix": (
+            {"kind": "literal", "word": "play"},
+        ),
+    },
+    {
+        "rule": "media.smart.start_playing",
+        "intent": "media.play",
+        "arg": "path",
+        "prefix": (
+            {"kind": "synonym", "phrases": ("start", "begin")},
+            {"kind": "literal", "word": "playing"},
+        ),
+    },
+    {
+        "rule": "media.smart.start_play",
+        "intent": "media.play",
+        "arg": "path",
+        "prefix": (
+            {"kind": "synonym", "phrases": ("start", "begin")},
+            {"kind": "literal", "word": "play"},
+        ),
+    },
+    # --- dialog.ask ---
+    {
+        "rule": "dialog.smart.ask_question",
+        "intent": "dialog.ask",
+        "arg": "question",
+        "prefix": (
+            {"kind": "literal", "word": "ask"},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "literal", "word": "a"},
+            {"kind": "literal", "word": "question"},
+        ),
+    },
+    {
+        "rule": "dialog.smart.ask",
+        "intent": "dialog.ask",
+        "arg": "question",
+        "prefix": (
+            {"kind": "literal", "word": "ask"},
+            {"kind": "optional", "words": ("me",)},
+        ),
+    },
+    {
+        "rule": "dialog.smart.show_saying",
+        "intent": "dialog.ask",
+        "arg": "question",
+        "prefix": (
+            {"kind": "synonym", "phrases": _DIALOG_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("a", "an", "the")},
+            {"kind": "literal", "word": "dialog"},
+            {"kind": "synonym", "phrases": _DIALOG_CONNECTORS},
+        ),
+    },
+    {
+        "rule": "dialog.smart.show",
+        "intent": "dialog.ask",
+        "arg": "question",
+        "prefix": (
+            {"kind": "synonym", "phrases": _DIALOG_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": ("a", "an", "the")},
+            {"kind": "literal", "word": "dialog"},
+        ),
+    },
+    {
+        "rule": "dialog.smart.prompt_with",
+        "intent": "dialog.ask",
+        "arg": "question",
+        "prefix": (
+            {"kind": "literal", "word": "prompt"},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "synonym", "phrases": ("with", "saying", "asking")},
+        ),
+    },
+    {
+        "rule": "dialog.smart.prompt",
+        "intent": "dialog.ask",
+        "arg": "question",
+        "prefix": (
+            {"kind": "literal", "word": "prompt"},
+            {"kind": "optional", "words": ("me",)},
+        ),
+    },
+)
+

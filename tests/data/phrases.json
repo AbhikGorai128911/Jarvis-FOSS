@@ -2359,5 +2359,1168 @@
         "termux-speech-to-text"
       ]
     ]
+  },
+  {
+    "text": "show a toast saying Hello World",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "Hello",
+        "World"
+      ]
+    ]
+  },
+  {
+    "text": "please show a toast saying HeLLo WoRLD",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "HeLLo",
+        "WoRLD"
+      ]
+    ]
+  },
+  {
+    "text": "can you show a toast saying torch on",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "torch",
+        "on"
+      ]
+    ]
+  },
+  {
+    "text": "show toast saying Saved successfully",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "Saved",
+        "successfully"
+      ]
+    ]
+  },
+  {
+    "text": "display a toast saying Don't stop!",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "Don't",
+        "stop!"
+      ]
+    ]
+  },
+  {
+    "text": "show me a toast saying Ready?",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "Ready?"
+      ]
+    ]
+  },
+  {
+    "text": "make a toast saying 100% done",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "100%",
+        "done"
+      ]
+    ]
+  },
+  {
+    "text": "show a toast that says Welcome back",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "Welcome",
+        "back"
+      ]
+    ]
+  },
+  {
+    "text": "show a toast which says See you soon",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "See",
+        "you",
+        "soon"
+      ]
+    ]
+  },
+  {
+    "text": "show a toast with the text Goodbye",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "Goodbye"
+      ]
+    ]
+  },
+  {
+    "text": "show a toast saying Hello, World!",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "Hello,",
+        "World!"
+      ]
+    ]
+  },
+  {
+    "text": "show a toast saying 🎉 Done",
+    "intent": "toast.show",
+    "argv": [
+      [
+        "termux-toast",
+        "🎉",
+        "Done"
+      ]
+    ]
+  },
+  {
+    "text": "notify me Hello World",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Hello World"
+      ]
+    ]
+  },
+  {
+    "text": "please notify me Door is open!",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Door is open!"
+      ]
+    ]
+  },
+  {
+    "text": "can you notify me Don't forget",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Don't forget"
+      ]
+    ]
+  },
+  {
+    "text": "notify me Meeting at 5:30",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Meeting at 5:30"
+      ]
+    ]
+  },
+  {
+    "text": "notify me 🎉 Party time",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "🎉 Party time"
+      ]
+    ]
+  },
+  {
+    "text": "send me a notification saying Download complete",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Download complete"
+      ]
+    ]
+  },
+  {
+    "text": "show a notification saying Battery full",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Battery full"
+      ]
+    ]
+  },
+  {
+    "text": "display a notification that says Keep going",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Keep going"
+      ]
+    ]
+  },
+  {
+    "text": "give me a notification saying HeLLo WoRLD",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "HeLLo WoRLD"
+      ]
+    ]
+  },
+  {
+    "text": "push a notification saying Ready?",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Ready?"
+      ]
+    ]
+  },
+  {
+    "text": "send a notification saying torch on",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "torch on"
+      ]
+    ]
+  },
+  {
+    "text": "notify me \"Quoted notice\"",
+    "intent": "notification.show",
+    "argv": [
+      [
+        "termux-notification",
+        "--content",
+        "Quoted notice"
+      ]
+    ]
+  },
+  {
+    "text": "please say Hello World",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "Hello",
+        "World"
+      ]
+    ]
+  },
+  {
+    "text": "can you say torch on",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "torch",
+        "on"
+      ]
+    ]
+  },
+  {
+    "text": "could you say Don't stop",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "Don't",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "jarvis say Good morning!",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "Good",
+        "morning!"
+      ]
+    ]
+  },
+  {
+    "text": "please speak Hello there",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "Hello",
+        "there"
+      ]
+    ]
+  },
+  {
+    "text": "can you speak HeLLo WoRLD",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "HeLLo",
+        "WoRLD"
+      ]
+    ]
+  },
+  {
+    "text": "please say \"Hello, World!\"",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "Hello,",
+        "World!"
+      ]
+    ]
+  },
+  {
+    "text": "please say Ready?",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "Ready?"
+      ]
+    ]
+  },
+  {
+    "text": "please say 🎉 Hooray",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "🎉",
+        "Hooray"
+      ]
+    ]
+  },
+  {
+    "text": "please say 12345",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "12345"
+      ]
+    ]
+  },
+  {
+    "text": "would you say Welcome back",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "Welcome",
+        "back"
+      ]
+    ]
+  },
+  {
+    "text": "please say don't stop",
+    "intent": "speech.say",
+    "argv": [
+      [
+        "termux-tts-speak",
+        "don't",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "copy Hello World to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "Hello",
+        "World"
+      ]
+    ]
+  },
+  {
+    "text": "copy HeLLo WoRLD to the clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "HeLLo",
+        "WoRLD"
+      ]
+    ]
+  },
+  {
+    "text": "please copy Secret 123 to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "Secret",
+        "123"
+      ]
+    ]
+  },
+  {
+    "text": "can you copy Mixed Case to my clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "Mixed",
+        "Case"
+      ]
+    ]
+  },
+  {
+    "text": "copy Don't stop to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "Don't",
+        "stop"
+      ]
+    ]
+  },
+  {
+    "text": "copy Hello, World! to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "Hello,",
+        "World!"
+      ]
+    ]
+  },
+  {
+    "text": "copy 🎉 Party to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "🎉",
+        "Party"
+      ]
+    ]
+  },
+  {
+    "text": "copy \"Quoted Text\" to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "Quoted",
+        "Text"
+      ]
+    ]
+  },
+  {
+    "text": "copy 'Single Quoted' to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "Single",
+        "Quoted"
+      ]
+    ]
+  },
+  {
+    "text": "copy keep this text to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "keep",
+        "this",
+        "text"
+      ]
+    ]
+  },
+  {
+    "text": "copy A to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "A"
+      ]
+    ]
+  },
+  {
+    "text": "copy please to clipboard",
+    "intent": "clipboard.set",
+    "argv": [
+      [
+        "termux-clipboard-set",
+        "please"
+      ]
+    ]
+  },
+  {
+    "text": "what's in my clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what is in my clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what's in the clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what is on my clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what's on the clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what is my clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what's my clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "please share README.md",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "can you share tests/data/phrases.json",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "tests/data/phrases.json"
+      ]
+    ]
+  },
+  {
+    "text": "could you share README.md",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "would you share README.md",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "jarvis share README.md",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please share \"README.md\"",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please share 'README.md'",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please send README.md",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please share tests/data/must_not.json",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "tests/data/must_not.json"
+      ]
+    ]
+  },
+  {
+    "text": "can you share \"tests/data/phrases.json\"",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "tests/data/phrases.json"
+      ]
+    ]
+  },
+  {
+    "text": "would you please share README.md",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "can you share 'README.md'",
+    "intent": "file.share",
+    "argv": [
+      [
+        "termux-share",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please open README.md",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "can you open tests/data/phrases.json",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "tests/data/phrases.json"
+      ]
+    ]
+  },
+  {
+    "text": "could you open README.md",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "would you open README.md",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "jarvis open README.md",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please open \"README.md\"",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please open 'README.md'",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please launch README.md",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please open up README.md",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "can you open tests/data/must_not.json",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "tests/data/must_not.json"
+      ]
+    ]
+  },
+  {
+    "text": "please open tests/data/phrases.json",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "tests/data/phrases.json"
+      ]
+    ]
+  },
+  {
+    "text": "would you please open README.md",
+    "intent": "file.open",
+    "argv": [
+      [
+        "termux-open",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please play README.md",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "can you play README.md",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "could you play tests/data/phrases.json",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "tests/data/phrases.json"
+      ]
+    ]
+  },
+  {
+    "text": "would you play README.md",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "jarvis play README.md",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please play \"README.md\"",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please play 'README.md'",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please start playing README.md",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "can you start playing tests/data/phrases.json",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "tests/data/phrases.json"
+      ]
+    ]
+  },
+  {
+    "text": "would you please play README.md",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "please begin playing README.md",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "README.md"
+      ]
+    ]
+  },
+  {
+    "text": "jarvis play tests/data/must_not.json",
+    "intent": "media.play",
+    "argv": [
+      [
+        "termux-media-player",
+        "play",
+        "tests/data/must_not.json"
+      ]
+    ]
+  },
+  {
+    "text": "ask me What is your name?",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "What is your name?"
+      ]
+    ]
+  },
+  {
+    "text": "please ask me How are you?",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "How are you?"
+      ]
+    ]
+  },
+  {
+    "text": "can you ask me What's up?",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "What's up?"
+      ]
+    ]
+  },
+  {
+    "text": "ask me Don't stop",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "Don't stop"
+      ]
+    ]
+  },
+  {
+    "text": "ask me 🎉 Ready?",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "🎉 Ready?"
+      ]
+    ]
+  },
+  {
+    "text": "ask me A or B?",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "A or B?"
+      ]
+    ]
+  },
+  {
+    "text": "show a dialog asking What next?",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "What next?"
+      ]
+    ]
+  },
+  {
+    "text": "show me a dialog saying Hello there",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "Hello there"
+      ]
+    ]
+  },
+  {
+    "text": "please open a dialog asking Are you sure?",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "Are you sure?"
+      ]
+    ]
+  },
+  {
+    "text": "prompt me Enter your name",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "Enter your name"
+      ]
+    ]
+  },
+  {
+    "text": "display a dialog that asks Pick a color",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "Pick a color"
+      ]
+    ]
+  },
+  {
+    "text": "ask me a question What is 2+2?",
+    "intent": "dialog.ask",
+    "argv": [
+      [
+        "termux-dialog",
+        "-t",
+        "What is 2+2?"
+      ]
+    ]
+  },
+  {
+    "text": "what is in the clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what's on my clipboard?",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what is inside my clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what's inside the clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "WHAT'S IN MY CLIPBOARD?",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what is on the clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what's in your clipboard",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
+  },
+  {
+    "text": "what is in my clipboard?",
+    "intent": "clipboard.get",
+    "argv": [
+      [
+        "termux-clipboard-get"
+      ]
+    ]
   }
 ]

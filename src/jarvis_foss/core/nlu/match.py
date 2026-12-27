@@ -13,6 +13,7 @@ from jarvis_foss.core.nlu.lexicon import (
     NEGATIONS,
     NUMBER_WORDS,
     PATTERNS,
+    PAYLOAD_PATTERNS,
     PERCENT_SUFFIX,
     PERCENT_WORDS,
     QUERY_DOMAIN_WORDS,
@@ -184,6 +185,151 @@ def match_pattern(
         return None
 
     return walk(0, 0, {})
+
+
+def _match_sequence_ends(
+    tokens: list[str],
+    start: int,
+    elements: tuple[dict[str, Any], ...] | list[dict[str, Any]],
+) -> list[int]:
+    def walk(position: int, index: int) -> set[int]:
+        if index == len(elements):
+            return {position}
+        results: set[int] = set()
+        for next_position, _binding in _match_element(
+            tokens, position, elements[index]
+        ):
+            results.update(walk(next_position, index + 1))
+        return results
+
+    return sorted(walk(start, 0))
+
+
+def _leading_negation(tokens: list[str]) -> tuple[int, bool]:
+    index = 0
+    negated = False
+    while True:
+        matched = False
+        for phrase in NEGATIONS:
+            parts = _phrase_tokens(phrase)
+            if parts and _contains_phrase(tokens, parts, index):
+                index += len(parts)
+                negated = True
+                matched = True
+                break
+        if not matched:
+            return index, negated
+
+
+_QUOTE_PAIRS = {
+    '"': '"',
+    "'": "'",
+    "“": "”",
+    "‘": "’",
+    "«": "»",
+    "「": "」",
+}
+
+
+def _strip_outer_quotes(value: str) -> str:
+    if len(value) >= 2:
+        closing = _QUOTE_PAIRS.get(value[0])
+        if closing is not None and value[-1] == closing:
+            return value[1:-1]
+    return value
+
+
+def parse_smart_payload(aligned: Any, text: str) -> dict[str, Any] | None:
+    """Match free-text/path grammar tokens and extract the payload from text."""
+    tokens = list(aligned.tokens)
+    if not tokens:
+        return None
+
+    neg_end, has_negation = _leading_negation(tokens)
+    starts: list[tuple[int, bool]] = [(0, False)]
+    if has_negation and neg_end > 0:
+        starts.append((neg_end, True))
+
+    best: dict[str, Any] | None = None
+    best_rank: tuple[int, int, int] | None = None
+
+    for pattern in PAYLOAD_PATTERNS:
+        prefix = pattern["prefix"]
+        suffix = pattern.get("suffix", ())
+        for prefix_start, negated in starts:
+            for prefix_end in _match_sequence_ends(
+                tokens, prefix_start, prefix
+            ):
+                if prefix_end <= 0:
+                    continue
+                if prefix_end < prefix_start:
+                    continue
+
+                if suffix:
+                    suffix_starts = []
+                    for suffix_start in range(prefix_end, len(tokens) + 1):
+                        if len(tokens) in _match_sequence_ends(
+                            tokens, suffix_start, suffix
+                        ):
+                            suffix_starts.append(suffix_start)
+                    if not suffix_starts:
+                        continue
+                else:
+                    suffix_starts = [len(tokens)]
+
+                for suffix_start in suffix_starts:
+                    if suffix_start < prefix_end:
+                        continue
+                    node = {
+                        "intent": pattern["intent"],
+                        "arg": pattern["arg"],
+                        "rule": pattern["rule"],
+                        "negated": negated,
+                        "prefix_end": prefix_end,
+                        "suffix_start": suffix_start,
+                    }
+                    raw_start = aligned.token_raw[prefix_end - 1] + 1
+                    if suffix:
+                        if suffix_start >= len(tokens):
+                            raw_end = len(aligned.raw_spans)
+                        else:
+                            raw_end = aligned.token_raw[suffix_start]
+                    else:
+                        raw_end = len(aligned.raw_spans)
+                    node["raw_start"] = raw_start
+                    node["raw_end"] = raw_end
+
+                    rank = (
+                        prefix_end + (len(tokens) - suffix_start),
+                        prefix_end,
+                        len(tokens) - suffix_start,
+                    )
+                    if best_rank is None or rank > best_rank:
+                        best = node
+                        best_rank = rank
+
+    if best is None:
+        return None
+    if best["negated"]:
+        return {"intent": "noop"}
+
+    raw_start = best["raw_start"]
+    raw_end = best["raw_end"]
+    raw_spans = aligned.raw_spans
+    if raw_start >= raw_end or raw_start >= len(raw_spans) or raw_end <= 0:
+        return None
+    payload = text[
+        raw_spans[raw_start][0] : raw_spans[raw_end - 1][1]
+    ]
+    payload = _strip_outer_quotes(payload)
+    if not payload.strip():
+        return None
+    return {
+        "intent": best["intent"],
+        "args": {best["arg"]: payload},
+        "rule": best["rule"],
+        "payload": payload,
+    }
 
 
 def _has_torch_word(tokens: list[str]) -> bool:
