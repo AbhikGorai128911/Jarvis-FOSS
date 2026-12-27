@@ -144,15 +144,22 @@ class CommandRouter:
     def __init__(self, platform: Platform) -> None:
         self._platform = platform
         self._session = ConversationSession()
+        self._last_request: Request | None = None
 
     @property
     def session(self) -> ConversationSession:
         """Conversation state for follow-ups and typo confirmations."""
         return self._session
 
+    @property
+    def last_request(self) -> Request | None:
+        """The request executed by the most recent execute_raw call."""
+        return self._last_request
+
     def clear_session(self) -> None:
         """Drop any pending follow-up or confirmation (/clear)."""
         self._session.clear()
+        self._last_request = None
 
     reset_session = clear_session
 
@@ -220,6 +227,7 @@ class CommandRouter:
                 False,
                 error=build_error(exc.code, str(exc)),
             )
+        self._last_request = request
         return await self._dispatch(request)
 
     async def dispatch(self, request: Request) -> Response:
@@ -233,6 +241,7 @@ class CommandRouter:
         line before normal parsing. A parse error becomes an error Response.
         """
         stripped = raw.strip()
+        self._last_request = None
         if stripped.startswith("/"):
             name = stripped.lstrip("/").strip().split()
             if name and name[0].lower() == "clear":

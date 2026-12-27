@@ -1,5 +1,7 @@
 """Textual screens for Jarvis-FOSS."""
 
+import json
+
 from jarvis_foss import __version__
 from jarvis_foss.core.router import CommandRouter
 from jarvis_foss.platforms.base import Platform
@@ -19,6 +21,7 @@ HELP_TEXT = (
     "App commands (type /command):\n"
     "  /help   Show this help\n"
     "  /clear  Clear output log\n"
+    "  /debug  Toggle debug mode\n"
     "  /exit   Quit Jarvis-FOSS\n"
     "\n"
     "Backend commands (type command):\n"
@@ -42,7 +45,12 @@ HELP_TEXT = (
     "  open <file>   Open a file\n"
     "  dialog <question>  Ask a question\n"
     "  wifi          Show Wi-Fi info\n"
-    "  location      Get device location"
+    "  location      Get device location\n"
+    "\n"
+    "Examples of natural phrases:\n"
+    "  what's my battery\n"
+    "  turn on the torch\n"
+    "  set volume to 8"
 )
 
 
@@ -63,6 +71,7 @@ class MainScreen(Screen):
         self._router = router
         self._platform = platform
         self._is_home = True
+        self._debug = False
 
     def compose(self):
         yield Vertical(
@@ -107,9 +116,9 @@ class MainScreen(Screen):
     async def _handle_command(self, raw: str) -> None:
         """Run a command in a background worker so the UI stays responsive.
 
-        Slash commands (/help, /clear, /exit) are handled by the TUI itself
-        and never reach the parser or router. Everything else goes to the
-        backend router.
+        Slash commands (/help, /clear, /debug, /exit) are handled by the TUI
+        itself and never reach the parser or router. Everything else goes to
+        the backend router.
         """
         output = self.query_one("#output", OutputLog)
 
@@ -129,6 +138,11 @@ class MainScreen(Screen):
             output.write_line(f"> {raw}")
             if name == "help":
                 output.write_line(HELP_TEXT)
+            elif name == "debug":
+                self._debug = not self._debug
+                output.write_line(
+                    "Debug mode ON." if self._debug else "Debug mode OFF."
+                )
             elif name == "exit":
                 self.app.exit()
             else:
@@ -145,6 +159,14 @@ class MainScreen(Screen):
 
         self._show_output()
         output.write_line(f"> {raw}")
+        if self._debug:
+            request = self._router.last_request
+            if request is None:
+                output.write_line("no request")
+            else:
+                output.write_line(
+                    json.dumps(request.to_dict(), indent=2, ensure_ascii=False)
+                )
         if result.message:
             style = None if result.ok else "error"
             output.write_line(result.message, style=style)
