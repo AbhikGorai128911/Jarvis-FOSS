@@ -2,7 +2,7 @@
 
 A FOSS phone assistant — fresh start.
 
-## v0.4 Features
+## v0.5 Features
 - Notifications: `notifications` lists the phone's notifications (app, title, content, when; never logged or saved)
 - The "/" menu: interactive slash menu (`/help`, `/clear`, `/debug`, `/customize`, `/exit`) with filtering, submenus, and swipe scrolling
 - /customize: customize the app, including spinner animation speed (1–10), saved between runs
@@ -12,10 +12,11 @@ A FOSS phone assistant — fresh start.
 - Contacts search (`contacts <name>`, natural phrases) and "not" negation: "can you please not turn off wifi" replies "Okay, doing nothing."; text inside `say`, `toast` and `clip` payloads is left untouched
 - Wake lock (`wake on|off`), Wi-Fi toggle (`wifi on|off`), fingerprint (`fingerprint`), `scan <file>`, `pick [name]`
 - Read-only info: `camera info`, `audio info`, `wifi scan` (strongest 10, no BSSID), `sensors`, `network`, full lines shown
+- Sensor readings: `light level` (lux), `compass` (heading + direction), `accelerometer` (x, y, z), and `magnetometer` (x, y, z, total)
 - Termux:API integration with clear errors and timeouts (no crashes or hangs)
 - Offline Textual terminal UI (`jarvis`) for narrow portrait phone screens (~40 columns) and resizing
 - Backend commands: `battery`, `torch`, `clip`, `volume`, `brightness`, `vibrate`, `photo`, `record`, `play`, `media`, `listen`, `share`, `open`, `dialog`, `location`, `contacts`, and more
-- Natural phrases and typo correction with no AI, fully offline
+- Natural phrases and typo correction with no AI, fully offline (`flash` also works for the torch)
 
 ## License
 MIT. See LICENSE.

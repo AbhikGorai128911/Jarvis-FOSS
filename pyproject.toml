@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-foss"
-version = "0.4.0"
+version = "0.5.0"
 description = "A FOSS offline phone assistant terminal UI for Termux"
 readme = "README.md"
 requires-python = ">=3.11"
