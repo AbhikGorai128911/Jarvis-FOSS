@@ -80,6 +80,8 @@ HELP_TEXT = (
     "  location      Get device location\n"
     "  contacts      List contact names\n"
     "  contacts <name>  Find contact number\n"
+    "  call <name|number>  Phone call\n"
+    "  (also: phone, ring)\n"
     "  notifications   List notifications\n"
     "  notification [text]  List or notify\n"
     "\n"

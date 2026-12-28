@@ -10,6 +10,16 @@ from __future__ import annotations
 from dataclasses import asdict, is_dataclass
 from typing import Any
 
+from jarvis_foss.core.contacts import (
+    Contact,
+    PhoneNumberError,
+    contacts_from_entries,
+    format_contact_confirmation,
+    looks_like_phone_number,
+    match_contacts,
+    normalize_phone_number,
+    pick_contact,
+)
 from jarvis_foss.core.envelope import (
     EnvelopeValidationError,
     Request,
@@ -30,15 +40,23 @@ from jarvis_foss.core.responder import (
     format_fuzzy_confirmation,
 )
 from jarvis_foss.core.session import (
+    ContactChoices,
+    ContactConfirmation,
     ConversationSession,
     FuzzyConfirmation,
     classify_followup,
     is_cancel,
     is_direct_fuzzy,
     is_yes,
+    is_yes_or_y,
     resolve_followup,
 )
 from jarvis_foss.platforms.base import Platform, PlatformError
+
+#: Labels shared by contact lookup/confirmation (extend for SMS later).
+_CONTACT_ACTION_LABELS = {
+    "call": "Call",
+}
 
 
 def _make_response(
@@ -246,6 +264,40 @@ class CommandRouter:
             name = stripped.lstrip("/").strip().split()
             if name and name[0].lower() == "clear":
                 self._session.clear()
+
+        if self._session.contact_confirmation is not None:
+            pending = self._session.contact_confirmation
+            if is_yes_or_y(raw):
+                self._session.clear()
+                return await self._execute_confirmed_contact(pending)
+            # Only "yes" or "y" dials; anything else cancels.
+            self._session.clear()
+            return self._session_response(
+                "session.cancel", format_cancelled()
+            )
+
+        if self._session.contact_choices is not None:
+            pending_choices = self._session.contact_choices
+            if is_cancel(raw):
+                self._session.clear()
+                return self._session_response(
+                    "session.cancel", format_cancelled()
+                )
+            picked = pick_contact(pending_choices.contacts, raw)
+            if picked is not None:
+                self._session.clear()
+                self._session.set_contact_confirmation(
+                    ContactConfirmation(pending_choices.action, picked)
+                )
+                label = _CONTACT_ACTION_LABELS.get(
+                    pending_choices.action, pending_choices.action.title()
+                )
+                return self._session_response(
+                    "session.confirm",
+                    format_contact_confirmation(label, picked),
+                )
+            self._session.clear()
+            # Not a valid choice: fall through and handle it normally.
 
         if self._session.confirmation is not None:
             if is_cancel(raw):
@@ -473,6 +525,10 @@ class CommandRouter:
             elif intent == "contacts.find":
                 result = await self._platform.find_contacts(args["name"])
                 data = result if isinstance(result, dict) else {"contacts": result}
+            elif intent == "call.request":
+                return await self._start_contact_action(
+                    "call", str(args["target"])
+                )
             else:
                 return _make_response(
                     request.id,
@@ -497,6 +553,119 @@ class CommandRouter:
                 error=build_unexpected_error(intent, exc),
             )
         return _make_response(request.id, intent, True, data=data)
+
+    async def _start_contact_action(
+        self, action: str, target: str
+    ) -> Response:
+        """Resolve a contact/number and ask before performing the action."""
+        label = _CONTACT_ACTION_LABELS.get(action, action.title())
+        cleaned_target = target.strip()
+
+        if looks_like_phone_number(cleaned_target):
+            try:
+                number = normalize_phone_number(cleaned_target)
+            except PhoneNumberError as exc:
+                return _make_response(
+                    next_request_id(),
+                    "phone.call",
+                    False,
+                    error=build_error("invalid_argument", str(exc)),
+                )
+            contact = Contact(name="", number=number)
+            self._session.set_contact_confirmation(
+                ContactConfirmation(action, contact)
+            )
+            return self._session_response(
+                "session.confirm",
+                format_contact_confirmation(label, contact),
+            )
+
+        if any(char in cleaned_target for char in ("*", "#", ",")):
+            return _make_response(
+                next_request_id(),
+                "phone.call",
+                False,
+                error=build_error(
+                    "invalid_argument",
+                    "Invalid phone number: *, # and commas are not allowed.",
+                ),
+            )
+
+        result = await self._platform.list_contacts()
+        contacts = contacts_from_entries(result)
+        match = match_contacts(contacts, cleaned_target)
+        if match.status == "none":
+            return _make_response(
+                next_request_id(),
+                "phone.call",
+                False,
+                error=build_error(
+                    "not_found",
+                    f"No contact found for {cleaned_target}.",
+                ),
+            )
+        if match.status == "multiple":
+            self._session.set_contact_choices(
+                ContactChoices(action, match.contacts)
+            )
+            lines = ["Multiple contacts found:"]
+            for index, contact in enumerate(match.contacts, start=1):
+                lines.append(
+                    f"{index}. {contact.display_name}: {contact.number}"
+                )
+            lines.append("Reply with a number to pick.")
+            return self._session_response(
+                "session.choice", "\n".join(lines)
+            )
+
+        contact = match.contacts[0]
+        self._session.set_contact_confirmation(
+            ContactConfirmation(action, contact)
+        )
+        return self._session_response(
+            "session.confirm",
+            format_contact_confirmation(label, contact),
+        )
+
+    async def _execute_confirmed_contact(
+        self, pending: ContactConfirmation
+    ) -> Response:
+        """Run a confirmed contact action (call now; SMS can plug in here)."""
+        action = pending.action
+        contact = pending.contact
+        try:
+            if action == "call":
+                await self._platform.call_number(contact.number)
+                data = {"name": contact.display_name}
+            else:
+                return _make_response(
+                    next_request_id(),
+                    "phone.call",
+                    False,
+                    error=build_invalid_request_error(
+                        f"unknown contact action {action}"
+                    ),
+                )
+        except PlatformError as exc:
+            return _make_response(
+                next_request_id(),
+                "phone.call",
+                False,
+                error=build_platform_error(exc),
+            )
+        except Exception as exc:
+            return _make_response(
+                next_request_id(),
+                "phone.call",
+                False,
+                error=build_unexpected_error("phone.call", exc),
+            )
+        return _make_response(
+            next_request_id(),
+            "phone.call",
+            True,
+            data=data,
+        )
 
 
 __all__ = ["CommandRouter"]

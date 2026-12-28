@@ -315,6 +315,14 @@ REGISTRY: dict[str, IntentSpec] = {
         ),
         help_text="Find a contact's number (contacts <name>).",
     ),
+    "call.request": IntentSpec(
+        name="call.request",
+        args=(
+            ArgSpec(name="target", type="string", required=True),
+        ),
+        needs_confirmation=True,
+        help_text="Call a contact or number (call <name|number>).",
+    ),
 }
 
 #: Convenient alias used by callers/tests.

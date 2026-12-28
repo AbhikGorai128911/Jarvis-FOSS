@@ -14,6 +14,10 @@ import os
 from datetime import datetime
 from typing import Any
 
+from jarvis_foss.core.contacts import (
+    PhoneNumberError,
+    normalize_phone_number,
+)
 from jarvis_foss.core.models import BatteryInfo
 from jarvis_foss.platforms.base import (
     MissingTermuxAPIError,
@@ -101,6 +105,7 @@ _TERMUX_API_TOOLS = (
     "termux-dialog",
     "termux-media-player",
     "termux-contact-list",
+    "termux-telephony-call",
 )
 
 # Slow commands need longer timeouts so they don't freeze the UI.
@@ -949,6 +954,19 @@ class TermuxPlatform(Platform):
             if query in contact["name"].casefold()
         ]
         return {"contacts": matches[:10]}
+
+    async def call_number(self, number: str) -> dict:
+        """Dial a number with termux-telephony-call (prints nothing on OK)."""
+        try:
+            clean_number = normalize_phone_number(number)
+        except PhoneNumberError as exc:
+            raise PlatformError(str(exc), code="invalid_argument") from exc
+        await self._run(
+            "termux-telephony-call",
+            clean_number,
+            expect_json=False,
+        )
+        return {}
 
     # --- notifications ---
     async def list_notifications(self) -> dict:

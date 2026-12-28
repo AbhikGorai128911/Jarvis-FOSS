@@ -153,6 +153,12 @@ DOMAIN_WORDS = (
     "gallery",
     "contact",
     "contacts",
+    "call",
+    "calls",
+    "calling",
+    "phone",
+    "ring",
+    "ringing",
 )
 
 # Extra grammar vocabulary for the extended smart commands.
@@ -309,6 +315,16 @@ QUERY_DOMAIN_WORDS = {
     ),
     "query_scan": ("scan", "rescan", "scanning", "scanner"),
     "query_pick": ("pick", "picked", "picking", "picker"),
+    "query_call": (
+        "call",
+        "calls",
+        "called",
+        "calling",
+        "phone",
+        "ring",
+        "rang",
+        "ringing",
+    ),
 }
 
 # --- wake lock ---

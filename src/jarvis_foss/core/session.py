@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from jarvis_foss.core.contacts import Contact
 from jarvis_foss.core.envelope import Request
 from jarvis_foss.core.nlu.lexicon import (
     ARTICLES,
@@ -41,36 +42,79 @@ class FuzzyConfirmation:
     original_text: str = ""
 
 
+@dataclass
+class ContactConfirmation:
+    """A resolved contact action waiting for "yes"/"y" confirmation.
+
+    ``action`` is ``"call"`` now and can be extended for SMS later. The
+    contact details stay only in session state, never in a Request envelope.
+    """
+
+    action: str
+    contact: Contact
+
+
+@dataclass
+class ContactChoices:
+    """A list of matching contacts waiting for the user to pick one."""
+
+    action: str
+    contacts: tuple[Contact, ...]
+
+
 class ConversationSession:
     """Pending conversational state for one Jarvis-FOSS session."""
 
     def __init__(self) -> None:
         self.followup: FollowUp | None = None
         self.confirmation: FuzzyConfirmation | None = None
+        self.contact_confirmation: ContactConfirmation | None = None
+        self.contact_choices: ContactChoices | None = None
 
     @property
     def has_pending(self) -> bool:
-        return self.followup is not None or self.confirmation is not None
+        return (
+            self.followup is not None
+            or self.confirmation is not None
+            or self.contact_confirmation is not None
+            or self.contact_choices is not None
+        )
 
     def clear(self) -> None:
         self.followup = None
         self.confirmation = None
+        self.contact_confirmation = None
+        self.contact_choices = None
 
     reset = clear
 
     def set_followup(
         self, follow_up: FollowUp
     ) -> FollowUp:
-        self.confirmation = None
+        self.clear()
         self.followup = follow_up
         return follow_up
 
     def set_confirmation(
         self, confirmation: FuzzyConfirmation
     ) -> FuzzyConfirmation:
-        self.followup = None
+        self.clear()
         self.confirmation = confirmation
         return confirmation
+
+    def set_contact_confirmation(
+        self, confirmation: ContactConfirmation
+    ) -> ContactConfirmation:
+        self.clear()
+        self.contact_confirmation = confirmation
+        return confirmation
+
+    def set_contact_choices(
+        self, choices: ContactChoices
+    ) -> ContactChoices:
+        self.clear()
+        self.contact_choices = choices
+        return choices
 
 
 #: Intents allowed to run immediately after a typo correction.
@@ -110,6 +154,15 @@ def is_yes(text: str) -> bool:
     """Return True only for an affirmative "yes" answer."""
     tokens = tuple(analyze(text).tokens)
     return tokens == ("yes",)
+
+
+def is_yes_or_y(text: str) -> bool:
+    """Return True only for an explicit "yes" or "y" answer.
+
+    Unlike typo confirmations, call confirmations must not ignore filler
+    words: "yes please" is not an explicit "yes" and must cancel.
+    """
+    return str(text).strip().casefold() in ("yes", "y")
 
 
 def _consume_optional(tokens: list[str], index: int, words: tuple[str, ...]) -> int:
@@ -240,6 +293,8 @@ def resolve_followup(followup: FollowUp, text: str) -> Request | None:
 Session = ConversationSession
 
 __all__ = [
+    "ContactChoices",
+    "ContactConfirmation",
     "ConversationSession",
     "DIRECT_FUZZY_INTENTS",
     "FollowUp",
@@ -249,5 +304,6 @@ __all__ = [
     "is_cancel",
     "is_direct_fuzzy",
     "is_yes",
+    "is_yes_or_y",
     "resolve_followup",
 ]

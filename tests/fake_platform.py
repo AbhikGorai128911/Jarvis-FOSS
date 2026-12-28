@@ -104,6 +104,7 @@ class FakePlatform(Platform):
         ]
         self.contacts_calls = 0
         self.find_contacts_calls: list[str] = []
+        self.call_calls: list[str] = []
 
     async def get_battery(self) -> BatteryInfo:
         self.battery_calls += 1
@@ -244,6 +245,10 @@ class FakePlatform(Platform):
             if query in str(contact.get("name", "")).casefold()
         ]
         return {"contacts": matches[:10]}
+
+    async def call_number(self, number: str) -> dict:
+        self.call_calls.append(number)
+        return {}
 
     # --- notifications ---
     async def list_notifications(self) -> dict:

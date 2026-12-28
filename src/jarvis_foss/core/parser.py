@@ -9,6 +9,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from jarvis_foss.core.contacts import (
+    PhoneNumberError,
+    looks_like_phone_number,
+    normalize_phone_number,
+)
 from jarvis_foss.core.envelope import Request
 from jarvis_foss.core.nlu.fuzzy import correct_typos
 from jarvis_foss.core.nlu.lexicon import (
@@ -564,6 +569,40 @@ def _contact_has_possessive(token: str) -> bool:
     return token.endswith("'s") or token.endswith("’s") or token.endswith("'") or token.endswith("’")
 
 
+_CALL_VERBS = frozenset({"call", "phone", "ring"})
+_CALL_FORBIDDEN_CHARS = ("*", "#", ",")
+
+
+def _parse_call_request(text: str, aligned: Any) -> Request | None:
+    """Match ``call/phone/ring <name or number>`` phrases only."""
+    tokens = list(aligned.tokens)
+    if not tokens or tokens[0] not in _CALL_VERBS:
+        return None
+    if len(tokens) == 1:
+        raise ParseError("missing_argument", {"kind": "call_usage"})
+
+    verb_raw = aligned.token_raw[0]
+    last_raw = aligned.token_raw[-1]
+    start = aligned.raw_spans[verb_raw][1]
+    end = aligned.raw_spans[last_raw][1]
+    target = _strip_outer_quote_pair(text[start:end].strip()).strip()
+    target = re.sub(r"[?!.]+$", "", target).strip()
+    if not target:
+        raise ParseError("missing_argument", {"kind": "call_usage"})
+    if any(char in target for char in _CALL_FORBIDDEN_CHARS):
+        raise ParseError(
+            "invalid_argument", {"kind": "invalid_phone_number"}
+        )
+    if looks_like_phone_number(target):
+        try:
+            normalize_phone_number(target)
+        except PhoneNumberError:
+            raise ParseError(
+                "invalid_argument", {"kind": "invalid_phone_number"}
+            )
+    return _request("call.request", {"target": target}, "call.request", text)
+
+
 def _parse_contacts_natural(text: str, aligned: Any) -> Request | None:
     """Match natural contacts phrases while preserving the typed name."""
     tokens = list(aligned.tokens)
@@ -755,6 +794,10 @@ def _parse_command(
         if contacts_request is not None:
             return contacts_request
 
+        call_request = _parse_call_request(text, aligned)
+        if call_request is not None:
+            return call_request
+
         # If that doesn't match, try a single-edit typo correction.
         if allow_fuzzy:
             correction = correct_typos(text, aligned)
@@ -776,6 +819,9 @@ def _parse_command(
                         or corrected_error.code.startswith("query_")
                     ):
                         raise corrected_error
+                    raise original_error
+                # Never fuzzy-match into a phone call.
+                if corrected.intent == "call.request":
                     raise original_error
                 corrected.source = {
                     "text": original_text,

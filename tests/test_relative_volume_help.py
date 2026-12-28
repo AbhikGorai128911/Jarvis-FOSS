@@ -223,7 +223,8 @@ class TestHelpText(unittest.IsolatedAsyncioTestCase):
     async def test_help_stream_line_renders_on_screen(self) -> None:
         platform = _real_platform()
         app = JarvisApp(platform=platform)
-        async with app.run_test(size=(40, 50)) as pilot:
+        height = len(HELP_TEXT.splitlines()) + 20
+        async with app.run_test(size=(40, height)) as pilot:
             await pilot.pause()
             input_widget = app.screen.query_one("#command-input")
             input_widget.value = "/help"

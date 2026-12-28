@@ -128,6 +128,10 @@ def format_parse_error(exc: Any) -> str:
         return "Usage: pick [name]"
     if kind == "contacts_usage":
         return "Usage: contacts [name]"
+    if kind == "call_usage":
+        return "Usage: call <name or number>"
+    if kind == "invalid_phone_number":
+        return "Invalid phone number: *, # and commas are not allowed."
     if kind == "pick_invalid_name":
         return (
             f"Invalid pick name '{ctx.get('name', '')}': "
@@ -187,6 +191,8 @@ def format_parse_error(exc: Any) -> str:
         return "I can't check the scan state."
     if kind == "query_pick":
         return "I can't check the file picker state."
+    if kind == "query_call":
+        return "I can't check the call state."
     if kind == "percent_range":
         return (
             f"Percentage {ctx.get('value', 0)} must be between 0 and 100."
@@ -653,7 +659,12 @@ def render_response(response: Response) -> str:
     intent = response.intent
     data = response.data
 
-    if intent in ("session.followup", "session.confirm", "session.cancel"):
+    if intent in (
+        "session.followup",
+        "session.confirm",
+        "session.cancel",
+        "session.choice",
+    ):
         if isinstance(data, dict):
             return str(data.get("message", ""))
         return str(data) if data is not None else ""
@@ -849,6 +860,11 @@ def render_response(response: Response) -> str:
 
     if intent == "contacts.find":
         return _render_contacts_find(data)
+
+    if intent == "phone.call":
+        info = _as_dict(data)
+        name = str(info.get("name", "")).strip()
+        return f"Calling {name}..." if name else "Calling..."
 
     if intent == "dialog.ask":
         if isinstance(data, dict):

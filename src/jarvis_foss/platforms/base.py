@@ -142,5 +142,9 @@ class Platform(ABC):
         """Return contacts whose name contains ``name`` (max 10)."""
 
     @abstractmethod
+    async def call_number(self, number: str) -> dict:
+        """Place a phone call to ``number`` (cleaned to digits with +)."""
+
+    @abstractmethod
     async def list_notifications(self) -> dict:
         """Return the phone's notifications (never logged/saved)."""
