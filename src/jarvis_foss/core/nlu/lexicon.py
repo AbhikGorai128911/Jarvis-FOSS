@@ -93,6 +93,7 @@ DOMAIN_WORDS = (
     "toast",
     "notify",
     "notification",
+    "notifications",
     "copy",
     "clip",
     "clipboard",
@@ -612,6 +613,9 @@ VALUE_WORDS = {
 
 VALUE_FORMS = ("number", "percent", "half", "max", "mute")
 NUMBER_FORMS = ("number",)
+
+# Verbs that list the phone's notifications (never "clear" or "delete").
+NOTIFICATION_VERBS = ("show", "list", "read", "check", "display", "view", "get")
 
 SET_WORDS = ("set", "change", "put")
 TO_WORDS = ("to",)
@@ -1592,6 +1596,20 @@ PATTERNS = (
             {"kind": "optional", "words": ("from",)},
             {"kind": "optional", "words": ("my", "the", "your")},
             {"kind": "optional", "words": ("device", "phone", "storage", "files", "folder", "gallery", "downloads", "download", "album")},
+        ),
+    },
+    # --- notifications.list ---
+    {
+        "rule": "notifications.smart.list",
+        "intent": "notifications.list",
+        "elements": (
+            {"kind": "optional", "words": ("any",)},
+            {"kind": "optional", "words": NOTIFICATION_VERBS},
+            {"kind": "optional", "words": ("me",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "optional", "words": ("new",)},
+            {"kind": "synonym", "phrases": ("my notifications", "the notifications", "notifications", "notification")},
+            {"kind": "optional", "words": ("new",)},
         ),
     },
 )

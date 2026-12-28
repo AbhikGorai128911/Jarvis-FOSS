@@ -37,6 +37,8 @@ SUPPORTED_COMMANDS = (
     "audio",
     "sensors",
     "network",
+    "notification",
+    "notifications",
     "location",
     "photo",
     "record",
@@ -241,6 +243,7 @@ def _build_smart_request(smart: dict[str, Any], text: str) -> Request | None:
         "sensor.list",
         "network.status",
         "location.get",
+        "notifications.list",
         "record.start",
         "record.stop",
         "media.pause",
@@ -948,6 +951,24 @@ def _exact_parse(text: str) -> Request:
                 {"kind": "network_usage"},
             )
         return _request("network.status", {}, "network.status", text)
+
+    # --- notifications ---
+    if name == "notifications":
+        if len(args) != 0:
+            raise ParseError(
+                "invalid_argument",
+                {"kind": "notifications_usage"},
+            )
+        return _request("notifications.list", {}, "notifications.list", text)
+
+    # --- notification (singular): list with no text, create with text ---
+    if name == "notification":
+        if len(args) == 0:
+            return _request("notifications.list", {}, "notification.list", text)
+        text_value = " ".join(args)
+        return _request(
+            "notification.show", {"text": text_value}, "notification", text
+        )
 
     # --- vibrate [seconds] ---
     if name == "vibrate":

@@ -40,6 +40,7 @@ _TERMUX_API_TOOLS = (
     "termux-vibrate",
     "termux-toast",
     "termux-notification",
+    "termux-notification-list",
     "termux-tts-speak",
     "termux-wifi-connectioninfo",
     "termux-wifi-enable",
@@ -65,12 +66,37 @@ _TERMUX_API_TOOLS = (
 )
 
 # Slow commands need longer timeouts so they don't freeze the UI.
+# termux-notification-list takes about 2 seconds on typical devices.
 _SLOW_TIMEOUTS = {
     "termux-location": 15.0,
     "termux-fingerprint": 60.0,
+    "termux-notification-list": 10.0,
     "termux-tts-speak": 10.0,
     "termux-speech-to-text": 30.0,
     "termux-dialog": 120.0,
+}
+
+#: Common package names mapped to readable app names. Everything else is
+#: derived from the last meaningful part of the package name (first letter
+#: capitalised; generic trailing parts such as "android" or "app" skipped).
+_COMMON_APPS = {
+    "com.whatsapp": "WhatsApp",
+    "com.whatsapp.w4b": "WhatsApp Business",
+    "org.telegram.messenger": "Telegram",
+    "org.threema.messenger": "Threema",
+    "com.google.android.gm": "Gmail",
+    "com.android.chrome": "Chrome",
+    "org.mozilla.firefox": "Firefox",
+    "com.android.mms": "Messages",
+    "com.google.android.apps.messages": "Messages",
+    "com.facebook.orca": "Messenger",
+    "com.instagram.android": "Instagram",
+    "com.miui.securitycenter": "Security",
+    "com.slack": "Slack",
+    "com.discord": "Discord",
+    "com.spotify.music": "Spotify",
+    "com.android.settings": "Settings",
+    "com.termux": "Termux",
 }
 
 
@@ -743,6 +769,67 @@ class TermuxPlatform(Platform):
             if query in contact["name"].casefold()
         ]
         return {"contacts": matches[:10]}
+
+    # --- notifications ---
+    async def list_notifications(self) -> dict:
+        """List the phone's notifications (never logged or saved)."""
+        data = await self._run(
+            "termux-notification-list",
+            timeout=_SLOW_TIMEOUTS["termux-notification-list"],
+        )
+        notifications: list[dict[str, Any]] = []
+        if isinstance(data, list):
+            for entry in data:
+                if not isinstance(entry, dict):
+                    continue
+                raw_title = entry.get("title")
+                raw_content = entry.get("content")
+                title = "" if raw_title is None else str(raw_title)
+                content = "" if raw_content is None else str(raw_content)
+                # Skip empty entries: no title and no content.
+                if not title and not content:
+                    continue
+                package = entry.get("packageName")
+                app = (
+                    self._readable_app_name(str(package))
+                    if package is not None
+                    else "Unknown"
+                )
+                # "1970-01-01..." means no time was set; same as missing/empty.
+                when = entry.get("when")
+                if (
+                    when is None
+                    or str(when) == ""
+                    or str(when).startswith("1970-01-01")
+                ):
+                    when = None
+                notifications.append(
+                    {
+                        "app": app,
+                        "title": title,
+                        "content": content,
+                        "when": when,
+                    }
+                )
+        return {"notifications": notifications}
+
+    @staticmethod
+    def _readable_app_name(package_name: str) -> str:
+        """Return a readable app name for a package name when possible."""
+        name = _COMMON_APPS.get(package_name)
+        if name is not None:
+            return name
+        # Fallback: use the last meaningful part of the package name, with
+        # only the first letter capitalised. Skip generic trailing parts such
+        # as "android" or "app" and use the part before. Never return empty.
+        generics = ("android", "app")
+        parts = [part for part in package_name.split(".") if part]
+        while parts and parts[-1].lower() in generics:
+            parts.pop()
+        if not parts:
+            return "Unknown"
+        last = parts[-1]
+        return last[:1].upper() + last[1:]
 
     # --- dialog ---
     async def show_dialog(self, question: str) -> dict:

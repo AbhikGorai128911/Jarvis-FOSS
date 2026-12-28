@@ -222,6 +222,10 @@ class FakePlatform(Platform):
         ]
         return {"contacts": matches[:10]}
 
+    # --- notifications ---
+    async def list_notifications(self) -> dict:
+        return {"notifications": []}
+
     # --- location ---
     async def get_location(self) -> str:
         if self._raise_on_location is not None:

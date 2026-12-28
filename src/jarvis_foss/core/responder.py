@@ -5,6 +5,7 @@ Pure standard library; no Termux or Textual imports.
 
 from __future__ import annotations
 
+import textwrap
 from typing import Any
 
 from jarvis_foss.core.envelope import ERROR_CODES, Response
@@ -96,6 +97,8 @@ def format_parse_error(exc: Any) -> str:
         )
     if kind == "usage_command":
         return f"Usage: {ctx.get('command', '')}"
+    if kind == "notifications_usage":
+        return "Usage: notifications"
     if kind == "vibrate_usage":
         return "Usage: vibrate [seconds]"
     if kind == "invalid_vibrate":
@@ -501,6 +504,49 @@ def _render_contacts_find(data: Any) -> str:
     return "\n".join(f"{name}: {number}" for name, number in contacts)
 
 
+def _wrap_line(line: str) -> list[str]:
+    """Wrap a line to 40 columns without truncating it (never "…")."""
+    return textwrap.wrap(line, width=40) or [""]
+
+
+def _render_notifications_list(data: Any) -> str:
+    notifications = (
+        data.get("notifications", []) if isinstance(data, dict) else data
+    )
+    if not isinstance(notifications, (list, tuple)):
+        return "No notifications."
+    entries: list[list[str]] = []
+    for entry in notifications:
+        if not isinstance(entry, dict):
+            continue
+        app = entry.get("app")
+        app = "" if app is None else str(app)
+        title = entry.get("title")
+        title = "" if title is None else str(title)
+        content = entry.get("content")
+        content = "" if content is None else str(content)
+        # Skip empty entries: no title and no content.
+        if not title and not content:
+            continue
+        when = entry.get("when")
+        block = [app] if app else ["Unknown"]
+        if title:
+            block.append(f"Title: {title}")
+        if content:
+            block.append(f"Content: {content}")
+        if when is not None:
+            block.append(f"When: {when}")
+        entries.append(block)
+    if not entries:
+        return "No notifications."
+    lines = [f"Notifications ({len(entries)}):"]
+    for block in entries:
+        lines.append("")
+        for line in block:
+            lines.extend(_wrap_line(line))
+    return "\n".join(lines)
+
+
 def _render_network(data: Any) -> str:
     info = _as_dict(data)
     if not info or all(value is None for value in info.values()):
@@ -594,6 +640,9 @@ def render_response(response: Response) -> str:
 
     if intent == "notification.show":
         return "Notification shown."
+
+    if intent == "notifications.list":
+        return _render_notifications_list(data)
 
     if intent == "speech.say":
         return "Spoken."

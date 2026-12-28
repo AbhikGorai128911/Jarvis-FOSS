@@ -365,6 +365,8 @@ class CommandRouter:
             elif intent == "notification.show":
                 await self._platform.notify(args["text"])
                 data = {}
+            elif intent == "notifications.list":
+                data = await self._platform.list_notifications()
             elif intent == "speech.say":
                 await self._platform.speak(args["text"])
                 data = {}

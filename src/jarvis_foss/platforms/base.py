@@ -136,3 +136,7 @@ class Platform(ABC):
     @abstractmethod
     async def find_contacts(self, name: str) -> dict:
         """Return contacts whose name contains ``name`` (max 10)."""
+
+    @abstractmethod
+    async def list_notifications(self) -> dict:
+        """Return the phone's notifications (never logged/saved)."""

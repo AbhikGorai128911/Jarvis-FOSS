@@ -72,6 +72,7 @@ HELP_TEXT = (
     "  location      Get device location\n"
     "  contacts      List contact names\n"
     "  contacts <name>  Find contact number\n"
+    "  notifications   List notifications\n"
     "\n"
     "Examples of natural phrases:\n"
     "  what's my battery\n"

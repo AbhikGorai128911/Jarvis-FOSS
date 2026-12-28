@@ -153,6 +153,10 @@ REGISTRY: dict[str, IntentSpec] = {
         ),
         help_text="Show a notification (notify <text>).",
     ),
+    "notifications.list": IntentSpec(
+        name="notifications.list",
+        help_text="List the phone's notifications (notifications).",
+    ),
     "speech.say": IntentSpec(
         name="speech.say",
         args=(
