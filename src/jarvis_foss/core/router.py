@@ -35,6 +35,7 @@ from jarvis_foss.core.parser import (
 )
 from jarvis_foss.core.responder import (
     SMS_MESSAGE_PROMPT,
+    WHATSAPP_UNAVAILABLE,
     build_error,
     build_invalid_request_error,
     build_parse_error,
@@ -51,6 +52,7 @@ from jarvis_foss.core.session import (
     ContactConfirmation,
     ConversationSession,
     FuzzyConfirmation,
+    MessengerPrompt,
     SmsDraft,
     classify_followup,
     is_cancel,
@@ -177,10 +179,25 @@ def _resolve_relative_level(
 class CommandRouter:
     """Routes validated Request envelopes to the active Platform."""
 
-    def __init__(self, platform: Platform) -> None:
+    def __init__(
+        self, platform: Platform, default_messenger: str = "ask"
+    ) -> None:
         self._platform = platform
         self._session = ConversationSession()
         self._last_request: Request | None = None
+        self._default_messenger = "ask"
+        self.default_messenger = default_messenger
+
+    @property
+    def default_messenger(self) -> str:
+        return self._default_messenger
+
+    @default_messenger.setter
+    def default_messenger(self, value: str) -> None:
+        self._default_messenger = "sms" if value == "sms" else "ask"
+
+    def set_default_messenger(self, value: str) -> None:
+        self.default_messenger = value
 
     @property
     def session(self) -> ConversationSession:
@@ -199,6 +216,13 @@ class CommandRouter:
 
     reset_session = clear_session
 
+    def cancel_pending(self) -> Response | None:
+        """Cancel the pending messenger choice (Esc in the menu)."""
+        if self._session.messenger_prompt is None:
+            return None
+        self._session.clear()
+        return self._session_response("session.cancel", format_cancelled())
+
     @staticmethod
     def _session_response(intent: str, message: str) -> Response:
         return _make_response(
@@ -215,6 +239,50 @@ class CommandRouter:
             "",
             False,
             error=build_parse_error(exc),
+        )
+
+    async def _start_sms_request(
+        self, target: str, message: str | None
+    ) -> Response:
+        """Ask for a missing SMS message or resolve the contact to confirm."""
+        if message is None:
+            self._session.set_sms_draft(SmsDraft(target))
+            return self._session_response(
+                "session.followup", SMS_MESSAGE_PROMPT
+            )
+        return await self._start_contact_action(
+            "sms", target, message=message
+        )
+
+    async def _start_sms_request_safely(
+        self, target: str, message: str | None
+    ) -> Response:
+        """Start an SMS request outside dispatch, returning safe errors."""
+        try:
+            return await self._start_sms_request(target, message)
+        except PlatformError as exc:
+            return _make_response(
+                next_request_id(),
+                "sms.request",
+                False,
+                error=build_platform_error(exc),
+            )
+        except Exception as exc:
+            return _make_response(
+                next_request_id(),
+                "sms.request",
+                False,
+                error=build_unexpected_error("sms.request", exc),
+            )
+
+    @staticmethod
+    def _whatsapp_unavailable(request_id: Any = None) -> Response:
+        """Return the offline WhatsApp placeholder without touching a platform."""
+        return _make_response(
+            request_id if request_id is not None else next_request_id(),
+            "whatsapp.request",
+            False,
+            error=build_error("failed", WHATSAPP_UNAVAILABLE),
         )
 
     async def _execute_or_confirm(
@@ -283,6 +351,27 @@ class CommandRouter:
             if name and name[0].lower() == "clear":
                 self._session.clear()
 
+        if self._session.messenger_prompt is not None:
+            prompt = self._session.messenger_prompt
+            if is_cancel(raw):
+                self._session.clear()
+                return self._session_response(
+                    "session.cancel", format_cancelled()
+                )
+            choice = raw.strip().casefold()
+            if choice == "sms":
+                self._session.clear()
+                return await self._start_sms_request_safely(
+                    prompt.target, prompt.message or None
+                )
+            if choice == "whatsapp":
+                self._session.clear()
+                return self._whatsapp_unavailable()
+            self._session.clear()
+            return self._session_response(
+                "session.cancel", format_cancelled()
+            )
+
         if self._session.contact_confirmation is not None:
             pending = self._session.contact_confirmation
             if is_yes_or_y(raw):
@@ -335,24 +424,9 @@ class CommandRouter:
                     "session.followup", SMS_MESSAGE_PROMPT
                 )
             self._session.clear()
-            try:
-                return await self._start_contact_action(
-                    "sms", draft.target, message=message
-                )
-            except PlatformError as exc:
-                return _make_response(
-                    next_request_id(),
-                    "sms.request",
-                    False,
-                    error=build_platform_error(exc),
-                )
-            except Exception as exc:
-                return _make_response(
-                    next_request_id(),
-                    "sms.request",
-                    False,
-                    error=build_unexpected_error("sms.request", exc),
-                )
+            return await self._start_sms_request_safely(
+                draft.target, message
+            )
 
         if self._session.confirmation is not None:
             if is_cancel(raw):
@@ -401,6 +475,17 @@ class CommandRouter:
                 )
             return self._parse_error_response(exc)
         return await self._execute_or_confirm(raw, request)
+
+    @staticmethod
+    def _take_hidden_message(request: Request) -> str | None:
+        message = getattr(request, "_sms_message", None)
+        if not isinstance(message, str) or not message.strip():
+            message = None
+        try:
+            delattr(request, "_sms_message")
+        except AttributeError:
+            pass
+        return message
 
     async def _dispatch(self, request: Request) -> Response:
         intent = request.intent
@@ -586,23 +671,31 @@ class CommandRouter:
                 )
             elif intent == "sms.request":
                 target = str(args["target"])
-                message = getattr(request, "_sms_message", None)
-                if not isinstance(message, str) or not message.strip():
-                    message = None
-                try:
-                    delattr(request, "_sms_message")
-                except AttributeError:
-                    pass
+                message = self._take_hidden_message(request)
                 # Never expose the target or message text in the envelope.
                 request.source["text"] = "sms"
-                if message is None:
-                    self._session.set_sms_draft(SmsDraft(target))
-                    return self._session_response(
-                        "session.followup", SMS_MESSAGE_PROMPT
+                return await self._start_sms_request(target, message)
+            elif intent == "message.request":
+                target = str(args["target"])
+                message = self._take_hidden_message(request)
+                request.source["text"] = "message"
+                if self._default_messenger == "sms":
+                    return await self._start_sms_request_safely(
+                        target, message
                     )
-                return await self._start_contact_action(
-                    "sms", target, message=message
+                self._session.set_messenger_prompt(
+                    MessengerPrompt(target, message or "")
                 )
+                return _make_response(
+                    request.id,
+                    "messenger.menu",
+                    True,
+                    data={"action": "messenger_menu"},
+                )
+            elif intent == "whatsapp.request":
+                self._take_hidden_message(request)
+                request.source["text"] = "whatsapp"
+                return self._whatsapp_unavailable(request.id)
             else:
                 return _make_response(
                     request.id,

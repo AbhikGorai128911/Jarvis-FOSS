@@ -72,6 +72,14 @@ class SmsDraft:
     target: str
 
 
+@dataclass
+class MessengerPrompt:
+    """A message request waiting for the messenger menu choice."""
+
+    target: str
+    message: str = ""
+
+
 class ConversationSession:
     """Pending conversational state for one Jarvis-FOSS session."""
 
@@ -81,6 +89,7 @@ class ConversationSession:
         self.contact_confirmation: ContactConfirmation | None = None
         self.contact_choices: ContactChoices | None = None
         self.sms_draft: SmsDraft | None = None
+        self.messenger_prompt: MessengerPrompt | None = None
 
     @property
     def has_pending(self) -> bool:
@@ -90,6 +99,7 @@ class ConversationSession:
             or self.contact_confirmation is not None
             or self.contact_choices is not None
             or self.sms_draft is not None
+            or self.messenger_prompt is not None
         )
 
     def clear(self) -> None:
@@ -98,6 +108,7 @@ class ConversationSession:
         self.contact_confirmation = None
         self.contact_choices = None
         self.sms_draft = None
+        self.messenger_prompt = None
 
     reset = clear
 
@@ -133,6 +144,11 @@ class ConversationSession:
         self.clear()
         self.sms_draft = draft
         return draft
+
+    def set_messenger_prompt(self, prompt: MessengerPrompt) -> MessengerPrompt:
+        self.clear()
+        self.messenger_prompt = prompt
+        return prompt
 
 
 #: Intents allowed to run immediately after a typo correction.
@@ -317,6 +333,7 @@ __all__ = [
     "DIRECT_FUZZY_INTENTS",
     "FollowUp",
     "FuzzyConfirmation",
+    "MessengerPrompt",
     "SmsDraft",
     "Session",
     "classify_followup",

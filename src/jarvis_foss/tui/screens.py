@@ -7,11 +7,15 @@ from jarvis_foss.core.router import CommandRouter
 from jarvis_foss.platforms.base import Platform
 from jarvis_foss.tui.slash_menu import (
     CommandInput,
+    MessengerMenu,
+    MessengerMenuController,
     SlashMenu,
     SlashMenuController,
 )
 from jarvis_foss.tui.settings import (
+    load_default_messenger,
     load_spinner_speed,
+    save_default_messenger,
     save_spinner_speed,
 )
 from jarvis_foss.tui.theme import build_logo
@@ -84,6 +88,8 @@ HELP_TEXT = (
     "  (also: phone, ring)\n"
     "  sms <name|number> <message>  Send SMS\n"
     "  (also: text, send sms)\n"
+    "  message <name> <text>  Pick messenger\n"
+    "  (also: msg, tell, whatsapp)\n"
     "  notifications   List notifications\n"
     "  notification [text]  List or notify\n"
     "\n"
@@ -116,11 +122,16 @@ class MainScreen(Screen):
         self._slide_token = 0
         self._slide_in_progress = False
         self._spinner_speed = load_spinner_speed()
+        self._default_messenger = load_default_messenger()
+        self._router.default_messenger = self._default_messenger
+        self._messenger = MessengerMenuController()
         self._slash = SlashMenuController(
             lambda: self._spinner_speed,
             self._save_spinner_speed,
             self._preview_spinner_speed,
             self._restore_spinner_speed,
+            lambda: self._default_messenger,
+            self._save_default_messenger,
         )
 
     def compose(self):
@@ -131,6 +142,7 @@ class MainScreen(Screen):
         )
         yield OutputLog(id="output")
         yield SlashMenu(id="slash-menu")
+        yield MessengerMenu(id="messenger-menu")
         yield Container(
             CommandInput(
                 placeholder="Type a command... (/help)", id="command-input"
@@ -154,6 +166,10 @@ class MainScreen(Screen):
         if self._slash.active:
             self.query_one("#slash-menu", SlashMenu).update_max_rows(
                 self._slash_max_list_rows()
+            )
+        if self._messenger.active:
+            self.query_one("#messenger-menu", MessengerMenu).update_max_rows(
+                self._messenger_max_list_rows()
             )
 
     def _refresh_logo(self, width: int) -> None:
@@ -236,10 +252,17 @@ class MainScreen(Screen):
     def _clear_to_home(self) -> None:
         self._slash.close()
         self._sync_slash_menu()
+        self._messenger.close()
+        self._sync_messenger_menu()
         self._router.clear_session()
         self.query_one("#activity-spinner", ActivitySpinner).reset()
         self.query_one("#output", OutputLog).clear()
         self._show_home()
+
+    def _save_default_messenger(self, value: str) -> str | None:
+        self._default_messenger = value
+        self._router.default_messenger = value
+        return save_default_messenger(value)
 
     def _save_spinner_speed(self, level: int) -> str | None:
         self._spinner_speed = level
@@ -264,6 +287,53 @@ class MainScreen(Screen):
         # On the output screen the log keeps at least one visible row.
         reserved = 6 if self._is_home else 7
         return max(1, min(14, height - reserved))
+
+    def _messenger_max_list_rows(self) -> int:
+        return self._slash_max_list_rows()
+
+    def _sync_messenger_menu(self) -> None:
+        menu = self.query_one("#messenger-menu", MessengerMenu)
+        if not self._messenger.active:
+            menu.hide()
+            self.remove_class("messenger-open")
+            return
+        self.add_class("messenger-open")
+        menu.update_view(
+            self._messenger.rows,
+            self._messenger.highlighted,
+            self._messenger.preview_text,
+            self._messenger_max_list_rows(),
+        )
+
+    def _sync_messenger_menu_highlight(self) -> None:
+        menu = self.query_one("#messenger-menu", MessengerMenu)
+        menu.update_highlight(
+            self._messenger.highlighted,
+            self._messenger.preview_text,
+        )
+
+    def _open_messenger_menu(self) -> None:
+        self._slash.close()
+        self._sync_slash_menu()
+        self._messenger.open()
+        input_widget = self.query_one("#command-input", CommandInput)
+        input_widget.value = ""
+        input_widget.cursor_position = 0
+        input_widget.focus()
+        self._sync_messenger_menu()
+
+    def _cancel_messenger_menu(self) -> None:
+        self._messenger.close()
+        self._sync_messenger_menu()
+        input_widget = self.query_one("#command-input", CommandInput)
+        input_widget.value = ""
+        input_widget.cursor_position = 0
+        input_widget.focus()
+        result = self._router.cancel_pending()
+        if result is not None and result.message:
+            output = self.query_one("#output", OutputLog)
+            output.write_line(result.message)
+            output.scroll_end()
 
     def _sync_slash_menu(self) -> None:
         menu = self.query_one("#slash-menu", SlashMenu)
@@ -299,6 +369,13 @@ class MainScreen(Screen):
         if not result.handled:
             return
         input_widget = self.query_one("#command-input", CommandInput)
+        if result.kind == "messenger":
+            input_widget.value = ""
+            input_widget.cursor_position = 0
+            self._messenger.close()
+            self._sync_messenger_menu()
+            self._run_command_text(result.text)
+            return
         if result.kind == "app":
             input_widget.value = ""
             input_widget.cursor_position = 0
@@ -310,6 +387,13 @@ class MainScreen(Screen):
         self._sync_slash_menu()
 
     def slash_move(self, delta: int) -> bool:
+        if self._messenger.active:
+            moved = self._messenger.move(delta)
+            if moved:
+                input_widget = self.query_one("#command-input", CommandInput)
+                input_widget.focus()
+                self._sync_messenger_menu_highlight()
+            return moved
         if not self._slash.active:
             return False
         moved = self._slash.move(delta)
@@ -320,6 +404,9 @@ class MainScreen(Screen):
         return moved
 
     def slash_escape(self) -> bool:
+        if self._messenger.active:
+            self._cancel_messenger_menu()
+            return True
         if not self._slash.active:
             return False
         if self._slash.node == "root":
@@ -335,6 +422,12 @@ class MainScreen(Screen):
         return True
 
     def slash_submit(self) -> bool:
+        if self._messenger.active:
+            result = self._messenger.select_highlighted()
+            if not result.handled:
+                return False
+            self._handle_select_result(result)
+            return True
         if not self._slash.active:
             return False
         result = self._slash.select_highlighted()
@@ -344,6 +437,11 @@ class MainScreen(Screen):
         return True
 
     def slash_select_key(self, key: str | None) -> None:
+        if self._messenger.active:
+            result = self._messenger.select_key(key)
+            if result.handled:
+                self._handle_select_result(result)
+            return
         if not self._slash.active:
             return
         result = self._slash.select_key(key)
@@ -354,6 +452,10 @@ class MainScreen(Screen):
         if event.input.id != "command-input":
             return
         value = event.value
+        if self._messenger.active:
+            if self._messenger.set_filter(value):
+                self._sync_messenger_menu()
+            return
         if not self._slash.active:
             if value.startswith("/"):
                 self._slash.open_root(value[1:])
@@ -450,7 +552,9 @@ class MainScreen(Screen):
             if result.message:
                 style = None if result.ok else "error"
                 output.write_line(result.message, style=style)
-            if result.action == "exit":
+            if result.action == "messenger_menu":
+                self._open_messenger_menu()
+            elif result.action == "exit":
                 self.app.exit()
             output.write_line("")
             output.scroll_end()
@@ -487,6 +591,9 @@ class MainScreen(Screen):
         input_widget = self.query_one("#command-input", CommandInput)
         raw = event.value
         input_widget.value = ""
+        if self._messenger.active:
+            self._messenger.close()
+            self._sync_messenger_menu()
         if self._slash.active:
             self._slash.close()
             self._sync_slash_menu()

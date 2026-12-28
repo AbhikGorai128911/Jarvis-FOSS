@@ -84,11 +84,13 @@ Screen.home #home-hero {
     display: block;
 }
 
-Screen.slash-open #home-hero {
+Screen.slash-open #home-hero,
+Screen.messenger-open #home-hero {
     display: none;
 }
 
-Screen.home.slash-open {
+Screen.home.slash-open,
+Screen.home.messenger-open {
     padding: 0 1 0 1;
     align: left bottom;
 }
@@ -123,7 +125,8 @@ Screen.home #output {
     display: none;
 }
 
-#slash-menu {
+#slash-menu,
+#messenger-menu {
     display: none;
     height: auto;
     width: 100%;
@@ -134,7 +137,8 @@ Screen.home #output {
     layout: vertical;
 }
 
-#slash-menu-list {
+#slash-menu-list,
+#messenger-menu-list {
     display: block;
     height: auto;
     width: 100%;
@@ -149,21 +153,25 @@ Screen.home #output {
     overflow-y: auto;
 }
 
-#slash-menu-list > .option-list--option {
+#slash-menu-list > .option-list--option,
+#messenger-menu-list > .option-list--option {
     padding: 0;
 }
 
-#slash-menu-list > .option-list--option-highlighted {
+#slash-menu-list > .option-list--option-highlighted,
+#messenger-menu-list > .option-list--option-highlighted {
     background: #1f3a3a;
     color: #e8eaee;
     text-style: bold;
 }
 
-#slash-menu-list > .option-list--option-disabled {
+#slash-menu-list > .option-list--option-disabled,
+#messenger-menu-list > .option-list--option-disabled {
     color: #2DD4BF;
 }
 
-#slash-menu-preview {
+#slash-menu-preview,
+#messenger-menu-preview {
     height: 1;
     width: 100%;
     background: #10151a;

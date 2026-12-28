@@ -9,6 +9,12 @@ from typing import Any
 
 #: Default spinner speed level (1 slowest, 10 fastest/current).
 DEFAULT_SPINNER_SPEED = 5
+
+#: Default messenger choices stored in settings.json.
+DEFAULT_MESSENGER = "ask"
+MESSENGER_ASK = "ask"
+MESSENGER_SMS = "sms"
+
 MIN_SPINNER_SPEED = 1
 MAX_SPINNER_SPEED = 10
 
@@ -51,6 +57,13 @@ def spinner_cycle_seconds(level: int) -> float:
     return SPINNER_SPEED_SECONDS[normalize_spinner_speed(level)]
 
 
+def normalize_default_messenger(value: Any) -> str:
+    """Return a valid saved default messenger (WhatsApp is not selectable)."""
+    if value == MESSENGER_SMS:
+        return MESSENGER_SMS
+    return MESSENGER_ASK
+
+
 def load_settings() -> dict[str, Any]:
     """Load settings, returning defaults if the file is missing or corrupt."""
     path = settings_path()
@@ -65,7 +78,39 @@ def load_settings() -> dict[str, Any]:
     settings["spinner_speed"] = normalize_spinner_speed(
         settings.get("spinner_speed")
     )
+    if "default_messenger" in settings:
+        settings["default_messenger"] = normalize_default_messenger(
+            settings.get("default_messenger")
+        )
     return settings
+
+
+def load_default_messenger() -> str:
+    """Return the saved default messenger (ask every time if unset)."""
+    return normalize_default_messenger(
+        load_settings().get("default_messenger")
+    )
+
+
+def _save_settings(settings: dict[str, Any]) -> str | None:
+    """Write settings to disk, returning an error string on failure."""
+    path = settings_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8") as handle:
+            json.dump(settings, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+    except (OSError, TypeError, ValueError) as exc:
+        return f"Could not save settings: {exc}"
+    return None
+
+
+def save_default_messenger(value: str) -> str | None:
+    """Save the default messenger without losing other settings."""
+    messenger = normalize_default_messenger(value)
+    settings = load_settings()
+    settings["default_messenger"] = messenger
+    return _save_settings(settings)
 
 
 def load_spinner_speed() -> int:
@@ -81,25 +126,23 @@ def save_spinner_speed(level: int) -> str | None:
     level = normalize_spinner_speed(level)
     settings = load_settings()
     settings["spinner_speed"] = level
-    path = settings_path()
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("w", encoding="utf-8") as handle:
-            json.dump(settings, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-    except (OSError, TypeError, ValueError) as exc:
-        return f"Could not save settings: {exc}"
-    return None
+    return _save_settings(settings)
 
 
 __all__ = [
+    "DEFAULT_MESSENGER",
     "DEFAULT_SPINNER_SPEED",
     "MAX_SPINNER_SPEED",
+    "MESSENGER_ASK",
+    "MESSENGER_SMS",
     "MIN_SPINNER_SPEED",
     "SPINNER_SPEED_SECONDS",
+    "load_default_messenger",
     "load_settings",
     "load_spinner_speed",
+    "normalize_default_messenger",
     "normalize_spinner_speed",
+    "save_default_messenger",
     "save_spinner_speed",
     "settings_path",
     "spinner_cycle_seconds",

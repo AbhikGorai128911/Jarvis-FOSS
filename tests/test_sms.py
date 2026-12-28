@@ -544,35 +544,57 @@ class TestSms(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(response.ok)
                 self.assertEqual(calls, [])
 
-    async def test_message_without_sms_or_text_guides_to_sms(self) -> None:
-        for phrase in (
-            "message",
-            "message mom hi",
-            "message Fake Mom that i will be late",
-            "messages mom hi",
-            "send a message",
-            "send message to mom hi",
-            "send messages to mom hi",
-            "send a message to mom hi",
-            "send a message to mom saying i will be late",
-            "send mom a message saying hi",
-            "send Fake Mom a message saying hi",
-            "please send a message to mom hi",
-            "can you send a message to mom hi",
-        ):
+    async def test_message_without_sms_or_text_opens_messenger_menu(self) -> None:
+        for phrase in ("message", "send a message"):
             with self.subTest(phrase=phrase):
                 with self.assertRaises(ParseError) as cm:
                     parse_command(phrase)
-                self.assertEqual(
-                    str(cm.exception), "Say sms to send a text."
+                self.assertEqual(cm.exception.code, "missing_argument")
+
+        cases = (
+            ("message mom hi", "mom", "Hi"),
+            ("message Fake Mom that i will be late", "Fake Mom", "I will be late"),
+            ("messages mom hi", "mom", "Hi"),
+            ("send message to mom hi", "mom", "Hi"),
+            ("send messages to mom hi", "mom", "Hi"),
+            ("send a message to mom hi", "mom", "Hi"),
+            (
+                "send a message to mom saying i will be late",
+                "mom",
+                "I will be late",
+            ),
+            ("send mom a message saying hi", "mom", "Hi"),
+            ("send Fake Mom a message saying hi", "Fake Mom", "Hi"),
+            ("please send a message to mom hi", "mom", "Hi"),
+            ("can you send a message to mom hi", "mom", "Hi"),
+        )
+        for phrase, expected_target, expected_message in cases:
+            with self.subTest(phrase=phrase):
+                request = parse_command(phrase)
+                self.assertEqual(request.intent, "message.request")
+                self.assertEqual(request.args, {"target": expected_target})
+                self.assertEqual(request.source["text"], "message")
+                debug_json = json.dumps(
+                    request.to_dict(), ensure_ascii=False
                 )
+                self.assertNotIn(expected_message, debug_json)
+
                 router, calls, _kwargs, _procs = self.make_runner()
                 response = await router.execute_raw(phrase)
-                self.assertFalse(response.ok)
-                self.assertEqual(
-                    response.message, "Say sms to send a text."
-                )
+                self.assertTrue(response.ok, response.message)
+                self.assertEqual(response.action, "messenger_menu")
                 self.assertEqual(calls, [])
+
+                confirm = await router.execute_raw("sms")
+                self.assertEqual(
+                    confirm.message,
+                    'Send SMS to Fake Mom (555-0100) saying '
+                    f'"{expected_message}"?',
+                )
+                self.assertEqual(calls, [["termux-contact-list"]])
+                cancelled = await router.execute_raw("no")
+                self.assertEqual(cancelled.message, "Cancelled.")
+                self.assertEqual(calls, [["termux-contact-list"]])
 
     def test_other_correctly_spelled_commands_are_unchanged(self) -> None:
         cases = (

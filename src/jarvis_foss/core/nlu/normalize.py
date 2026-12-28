@@ -26,9 +26,14 @@ class AlignedText:
 
 def _expand_word(word: str) -> list[str]:
     lowered = word.lower().translate(_PUNCTUATION)
-    for contraction, expansion in CONTRACTIONS.items():
-        lowered = lowered.replace(contraction, expansion)
-    return lowered.split()
+    if not lowered:
+        return []
+    expansion = CONTRACTIONS.get(lowered)
+    if expansion is not None:
+        return expansion.split()
+    # Words such as "whatsapp" merely start with a contraction; only
+    # whole-word contractions should be expanded.
+    return [lowered]
 
 
 def _drop_phrase_pairs(

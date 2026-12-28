@@ -26,6 +26,7 @@ FOLLOWUP_MESSAGES = {
 FUZZY_CONFIRMATION_TEMPLATE = "Did you mean: {command}?"
 CANCELLED_MESSAGE = "Cancelled."
 SMS_MESSAGE_PROMPT = "What should I say?"
+WHATSAPP_UNAVAILABLE = "WhatsApp isn't available yet. It needs internet."
 
 
 def followup_prompt(kind: str) -> str:
@@ -67,8 +68,6 @@ def format_parse_error(exc: Any) -> str:
             f"Unknown command: '{ctx.get('command', '')}'. "
             "Type /help to see available commands."
         )
-    if kind == "message_guidance":
-        return "Say sms to send a text."
     if kind == "camera_usage":
         return "Usage: camera info"
     if kind == "audio_usage":
@@ -143,6 +142,10 @@ def format_parse_error(exc: Any) -> str:
         return "Usage: call <name or number>"
     if kind == "sms_usage":
         return "Usage: sms <name or number> [message]"
+    if kind == "message_usage":
+        return "Usage: message <name or number> [message]"
+    if kind == "whatsapp_usage":
+        return "Usage: whatsapp <name or number> [message]"
     if kind == "invalid_phone_number":
         return "Invalid phone number: *, # and commas are not allowed."
     if kind == "pick_invalid_name":
@@ -674,6 +677,9 @@ def render_response(response: Response) -> str:
     intent = response.intent
     data = response.data
 
+    if intent == "messenger.menu":
+        return ""
+
     if intent in (
         "session.followup",
         "session.confirm",
@@ -886,6 +892,9 @@ def render_response(response: Response) -> str:
         name = str(info.get("name", "")).strip()
         return format_sms_sent(name)
 
+    if intent == "whatsapp.request":
+        return WHATSAPP_UNAVAILABLE
+
     if intent == "dialog.ask":
         if isinstance(data, dict):
             if data.get("cancelled"):
@@ -908,6 +917,7 @@ __all__ = [
     "FOLLOWUP_MESSAGES",
     "FUZZY_CONFIRMATION_TEMPLATE",
     "SMS_MESSAGE_PROMPT",
+    "WHATSAPP_UNAVAILABLE",
     "followup_prompt",
     "format_cancelled",
     "format_fuzzy_confirmation",

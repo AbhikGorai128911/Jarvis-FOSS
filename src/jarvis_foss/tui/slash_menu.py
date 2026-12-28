@@ -24,6 +24,11 @@ from jarvis_foss.tui.slash_menu_data import (
     AppEntry,
     BACK_LABEL,
     CUSTOMIZE_TITLE,
+    DEFAULT_MESSENGER_ENTRY_LABEL,
+    DEFAULT_MESSENGER_SUBMENU_TITLE,
+    MESSENGER_ASK_LABEL,
+    MESSENGER_SMS_LABEL,
+    MESSENGER_WHATSAPP_LABEL,
     SPEED_ENTRY_LABEL,
     SPEED_SUBMENU_TITLE,
     SPINNER_ENTRY_LABEL,
@@ -64,11 +69,15 @@ class SlashMenuController:
         save_speed: Callable[[int], str | None],
         preview_speed: Callable[[int], None],
         restore_speed: Callable[[int], None],
+        get_saved_messenger: Callable[[], str] | None = None,
+        save_messenger: Callable[[str], str | None] | None = None,
     ) -> None:
         self._get_saved_speed = get_saved_speed
         self._save_speed = save_speed
         self._preview_speed_callback = preview_speed
         self._restore_speed_callback = restore_speed
+        self._get_saved_messenger = get_saved_messenger or (lambda: "ask")
+        self._save_messenger = save_messenger or (lambda _value: None)
         self._stack: list[str] = []
         self._query = ""
         self._rows: list[MenuRow] = []
@@ -162,6 +171,12 @@ class SlashMenuController:
             return rows
 
         if node == "customize":
+            current_messenger = self._get_saved_messenger()
+            messenger_label = (
+                MESSENGER_SMS_LABEL
+                if current_messenger == "sms"
+                else MESSENGER_ASK_LABEL
+            )
             return [
                 self._back_row(CUSTOMIZE_TITLE),
                 self._row(
@@ -171,6 +186,41 @@ class SlashMenuController:
                     "Change spinner",
                     "Speed 1-10",
                     "spinner",
+                ),
+                self._row(
+                    "customize-messenger",
+                    "customize",
+                    DEFAULT_MESSENGER_ENTRY_LABEL,
+                    messenger_label,
+                    "Ask or SMS",
+                    "messenger",
+                ),
+            ]
+
+        if node == "messenger":
+            saved_messenger = self._get_saved_messenger()
+            return [
+                self._back_row(DEFAULT_MESSENGER_SUBMENU_TITLE),
+                self._row(
+                    "messenger-ask",
+                    "messenger",
+                    MESSENGER_ASK_LABEL,
+                    payload="ask",
+                    current=saved_messenger == "ask",
+                ),
+                self._row(
+                    "messenger-sms",
+                    "messenger",
+                    MESSENGER_SMS_LABEL,
+                    payload="sms",
+                    current=saved_messenger == "sms",
+                ),
+                self._row(
+                    "messenger-whatsapp",
+                    "messenger",
+                    MESSENGER_WHATSAPP_LABEL,
+                    payload="whatsapp",
+                    selectable=False,
                 ),
             ]
 
@@ -366,9 +416,30 @@ class SlashMenuController:
             return SelectResult(True)
 
         if row.kind == "customize":
+            if row.payload == "messenger":
+                self._stack.append("messenger")
+                self._status = None
+                saved = self._get_saved_messenger()
+                preferred = (
+                    "messenger-sms"
+                    if saved == "sms"
+                    else "messenger-ask"
+                )
+                self._rebuild(preferred_key=preferred, prefer_non_back=True)
+                return SelectResult(True)
             self._stack.append("spinner")
             self._status = None
             self._rebuild_for_current()
+            return SelectResult(True)
+
+        if row.kind == "messenger":
+            value = str(row.payload)
+            error = self._save_messenger(value)
+            self._status = error
+            preferred = (
+                "messenger-sms" if value == "sms" else "messenger-ask"
+            )
+            self._rebuild_for_current(preferred_key=preferred)
             return SelectResult(True)
 
         if row.kind == "spinner":
@@ -467,7 +538,7 @@ def render_row(row: MenuRow) -> Text:
     text = Text(no_wrap=True, overflow="ellipsis")
     if row.kind == "empty":
         label_style = PALETTE["muted"]
-    elif row.kind in ("app", "back"):
+    elif row.kind in ("app", "back", "messenger"):
         label_style = f"bold {PALETTE['accent']}"
     elif row.kind == "speed" and row.current:
         label_style = f"bold {PALETTE['accent']}"
@@ -488,10 +559,12 @@ class SlashMenu(Vertical):
     """Slash menu panel with a scrollable list and one preview line."""
 
     can_focus = False
+    LIST_ID = "slash-menu-list"
+    PREVIEW_ID = "slash-menu-preview"
 
     def compose(self):
-        yield SlashOptionList(id="slash-menu-list")
-        yield Static("", id="slash-menu-preview", markup=False)
+        yield SlashOptionList(id=self.LIST_ID)
+        yield Static("", id=self.PREVIEW_ID, markup=False)
 
     def on_mount(self) -> None:
         self.display = False
@@ -503,7 +576,7 @@ class SlashMenu(Vertical):
         preview: str,
         max_list_rows: int,
     ) -> None:
-        list_widget = self.query_one("#slash-menu-list", SlashOptionList)
+        list_widget = self.query_one(f"#{self.LIST_ID}", SlashOptionList)
         options = [
             Option(
                 render_row(row),
@@ -519,7 +592,7 @@ class SlashMenu(Vertical):
         list_widget.scroll_y = 0
         list_widget.styles.max_height = max(1, max_list_rows)
         list_widget.highlighted = highlighted
-        self.query_one("#slash-menu-preview", Static).update(preview)
+        self.query_one(f"#{self.PREVIEW_ID}", Static).update(preview)
         self.display = True
 
     def update_highlight(
@@ -532,20 +605,20 @@ class SlashMenu(Vertical):
         """
         if not self.display:
             return
-        list_widget = self.query_one("#slash-menu-list", SlashOptionList)
+        list_widget = self.query_one(f"#{self.LIST_ID}", SlashOptionList)
         list_widget.highlighted = highlighted
         list_widget.scroll_to_highlight()
-        self.query_one("#slash-menu-preview", Static).update(preview)
+        self.query_one(f"#{self.PREVIEW_ID}", Static).update(preview)
 
     def update_max_rows(self, max_list_rows: int) -> None:
         if not self.display:
             return
-        list_widget = self.query_one("#slash-menu-list", SlashOptionList)
+        list_widget = self.query_one(f"#{self.LIST_ID}", SlashOptionList)
         list_widget.styles.max_height = max(1, max_list_rows)
 
     def hide(self) -> None:
         if self._press_cleanup_needed():
-            list_widget = self.query_one("#slash-menu-list", SlashOptionList)
+            list_widget = self.query_one(f"#{self.LIST_ID}", SlashOptionList)
             list_widget._press_y = None
             list_widget._suppress_click = False
             list_widget.release_mouse()
@@ -553,10 +626,141 @@ class SlashMenu(Vertical):
 
     def _press_cleanup_needed(self) -> bool:
         try:
-            list_widget = self.query_one("#slash-menu-list", SlashOptionList)
+            list_widget = self.query_one(f"#{self.LIST_ID}", SlashOptionList)
         except Exception:
             return False
         return list_widget._press_y is not None
+
+
+class MessengerMenuController:
+    """State machine for choosing the messenger after a message request."""
+
+    def __init__(self) -> None:
+        self._active = False
+        self._query = ""
+        self._rows: list[MenuRow] = []
+        self._highlight: int | None = None
+
+    @property
+    def active(self) -> bool:
+        return self._active
+
+    @property
+    def rows(self) -> tuple[MenuRow, ...]:
+        return tuple(self._rows)
+
+    @property
+    def highlighted(self) -> int | None:
+        return self._highlight
+
+    @property
+    def highlighted_row(self) -> MenuRow | None:
+        if self._highlight is None:
+            return None
+        if not 0 <= self._highlight < len(self._rows):
+            return None
+        return self._rows[self._highlight]
+
+    @property
+    def preview_text(self) -> str:
+        return ""
+
+    @staticmethod
+    def _all_rows() -> list[MenuRow]:
+        return [
+            MenuRow(
+                key="sms",
+                kind="messenger",
+                label="SMS",
+                payload="sms",
+            ),
+            MenuRow(
+                key="whatsapp",
+                kind="messenger",
+                label=MESSENGER_WHATSAPP_LABEL,
+                payload="whatsapp",
+            ),
+        ]
+
+    def _rebuild(self) -> None:
+        query = self._query.strip().lower()
+        if query:
+            rows = [
+                row
+                for row in self._all_rows()
+                if query in f"{row.label} {row.key}".lower()
+            ]
+        else:
+            rows = self._all_rows()
+        self._rows = rows
+        self._highlight = 0 if rows else None
+
+    def open(self) -> None:
+        self._active = True
+        self._query = ""
+        self._rebuild()
+
+    def close(self) -> None:
+        self._active = False
+        self._query = ""
+        self._rows = []
+        self._highlight = None
+
+    def set_filter(self, raw_value: str) -> bool:
+        if not self._active:
+            return False
+        query = str(raw_value)
+        if query == self._query:
+            return False
+        self._query = query
+        self._rebuild()
+        return True
+
+    def move(self, delta: int) -> bool:
+        if not self._active:
+            return False
+        selectable = [
+            index
+            for index, row in enumerate(self._rows)
+            if row.selectable
+        ]
+        if not selectable:
+            return False
+        if self._highlight in selectable:
+            position = selectable.index(self._highlight)
+        else:
+            position = 0
+        self._highlight = selectable[(position + delta) % len(selectable)]
+        return True
+
+    def select_key(self, key: str | None) -> SelectResult:
+        if not self._active or key is None:
+            return SelectResult(False)
+        for index, row in enumerate(self._rows):
+            if row.key == key:
+                if not row.selectable:
+                    return SelectResult(False)
+                self._highlight = index
+                return self.select_highlighted()
+        return SelectResult(False)
+
+    def select_highlighted(self) -> SelectResult:
+        if not self._active or self._highlight is None:
+            return SelectResult(False)
+        if not 0 <= self._highlight < len(self._rows):
+            return SelectResult(False)
+        row = self._rows[self._highlight]
+        if not row.selectable:
+            return SelectResult(False)
+        self.close()
+        return SelectResult(True, "messenger", str(row.payload))
+
+
+class MessengerMenu(SlashMenu):
+    """Messenger chooser panel using the same look and navigation."""
+
+    LIST_ID = "messenger-menu-list"
+    PREVIEW_ID = "messenger-menu-preview"
 
 
 class CommandInput(Input):
@@ -601,6 +805,8 @@ class CommandInput(Input):
 __all__ = [
     "CommandInput",
     "MenuRow",
+    "MessengerMenu",
+    "MessengerMenuController",
     "SelectResult",
     "SlashMenu",
     "SlashMenuController",

@@ -331,6 +331,22 @@ REGISTRY: dict[str, IntentSpec] = {
         needs_confirmation=True,
         help_text="Send an SMS to a contact or number.",
     ),
+    "message.request": IntentSpec(
+        name="message.request",
+        args=(
+            ArgSpec(name="target", type="string", required=True),
+        ),
+        needs_confirmation=True,
+        help_text="Send a message, choosing the messenger.",
+    ),
+    "whatsapp.request": IntentSpec(
+        name="whatsapp.request",
+        args=(
+            ArgSpec(name="target", type="string", required=True),
+        ),
+        needs_confirmation=True,
+        help_text="WhatsApp placeholder (not available yet).",
+    ),
 }
 
 #: Convenient alias used by callers/tests.

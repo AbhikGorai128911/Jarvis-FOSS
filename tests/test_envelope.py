@@ -126,7 +126,8 @@ class TestRegistry(unittest.TestCase):
             "media.resume", "media.stop", "file.share", "file.open",
             "dialog.ask", "wake.set", "wifi.set", "fingerprint.auth",
             "file.scan", "file.pick", "contacts.list", "contacts.find",
-            "call.request", "sms.request",
+            "call.request", "sms.request", "message.request",
+            "whatsapp.request",
             "notifications.list", "sensor.light", "sensor.compass",
             "sensor.accelerometer", "sensor.magnetometer",
         }
