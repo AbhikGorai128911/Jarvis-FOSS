@@ -2,6 +2,7 @@
 
 import asyncio
 import unittest
+from unittest.mock import patch
 
 from textual.widgets import Input
 
@@ -63,53 +64,60 @@ class TestHomeTransition(unittest.IsolatedAsyncioTestCase):
                     )
                 )
                 app = JarvisApp(platform=platform)
-                async with app.run_test(size=(cols, 20)) as pilot:
-                    await pilot.pause()
-                    screen = app.screen
-                    input_bar = screen.query_one("#input-bar")
-                    hints = screen.query_one("#key-hints")
-                    output = screen.query_one("#output")
-                    home_input_y = input_bar.region.y
-                    home_hints_y = hints.region.y
+                with patch("jarvis_foss.tui.screens.HOME_SLIDE_DURATION", 2.0):
+                    async with app.run_test(size=(cols, 20)) as pilot:
+                        await pilot.pause()
+                        screen = app.screen
+                        input_bar = screen.query_one("#input-bar")
+                        hints = screen.query_one("#key-hints")
+                        output = screen.query_one("#output")
+                        home_input_y = input_bar.region.y
+                        home_hints_y = hints.region.y
 
-                    self._submit_now(app, "battery")
+                        self._submit_now(app, "battery")
 
-                    # The slow command has not replied yet, but the home
-                    # screen is already gone.
-                    self.assertNotIn("Battery", output_text(output))
-                    self.assertFalse(screen.has_class("home"))
-                    self.assertFalse(screen.query_one("#home-hero").display)
-                    self.assertTrue(output.display)
+                        # The slow command has not replied yet, but the home
+                        # screen is already gone.
+                        self.assertNotIn("Battery", output_text(output))
+                        self.assertFalse(screen.has_class("home"))
+                        self.assertFalse(
+                            screen.query_one("#home-hero").display
+                        )
+                        self.assertTrue(output.display)
 
-                    # The slide starts at the home position, not at the bottom.
-                    self.assertEqual(input_bar.region.y, home_input_y)
-                    self.assertEqual(hints.region.y, home_hints_y)
-                    self.assertTrue(
-                        app.animator.is_being_animated(input_bar, "offset")
-                    )
-                    self.assertTrue(
-                        app.animator.is_being_animated(hints, "offset")
-                    )
+                        # The slide starts at the home position, not at the bottom.
+                        self.assertEqual(input_bar.region.y, home_input_y)
+                        self.assertEqual(hints.region.y, home_hints_y)
+                        self.assertTrue(
+                            app.animator.is_being_animated(input_bar, "offset")
+                        )
+                        self.assertTrue(
+                            app.animator.is_being_animated(hints, "offset")
+                        )
 
-                    final_input_y = 20 - 5
-                    await pilot.pause(0.05)
-                    await platform.battery_started.wait()
-                    self.assertEqual(output.lines[0].text, "> battery")
-                    self.assertEqual(output.region.y, 0)
-                    strips = screen._compositor.render_strips(screen.size)
-                    self.assertIn("> battery", strips[0].text)
-                    self.assertNotIn("JARVIS", "\n".join(s.text for s in strips))
-                    self.assertGreaterEqual(input_bar.region.y, home_input_y)
-                    self.assertLess(input_bar.region.y, final_input_y)
+                        final_input_y = 20 - 5
+                        await pilot.pause(0.05)
+                        await platform.battery_started.wait()
+                        self.assertEqual(output.lines[0].text, "> battery")
+                        self.assertEqual(output.region.y, 0)
+                        strips = screen._compositor.render_strips(screen.size)
+                        self.assertIn("> battery", strips[0].text)
+                        self.assertNotIn(
+                            "JARVIS", "\n".join(s.text for s in strips)
+                        )
+                        self.assertGreaterEqual(
+                            input_bar.region.y, home_input_y
+                        )
+                        self.assertLess(input_bar.region.y, final_input_y)
 
-                    await pilot.wait_for_animation()
-                    self.assertEqual(input_bar.region.y, final_input_y)
-                    self.assertEqual(hints.region.y, 19)
-                    self.assertEqual(input_bar.offset, (0, 0))
-                    self.assertEqual(hints.offset, (0, 0))
+                        await pilot.wait_for_animation()
+                        self.assertEqual(input_bar.region.y, final_input_y)
+                        self.assertEqual(hints.region.y, 19)
+                        self.assertEqual(input_bar.offset, (0, 0))
+                        self.assertEqual(hints.offset, (0, 0))
 
-                    platform.battery_release.set()
-                    await pilot.pause()
+                        platform.battery_release.set()
+                        await pilot.pause()
 
     async def test_reply_sits_under_single_echo_40_and_56(self) -> None:
         for cols in (40, 56):

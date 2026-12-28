@@ -20,6 +20,7 @@ from jarvis_foss.tui.widgets import ActivitySpinner, KeyHints, OutputLog
 from textual import work
 from textual.binding import Binding
 from textual.containers import Container, Vertical
+from textual.css.query import NoMatches
 from textual.events import Resize
 from textual.geometry import Offset
 from textual.screen import Screen
@@ -174,7 +175,10 @@ class MainScreen(Screen):
         if token != self._slide_token or not self._slide_in_progress:
             return
         self._slide_in_progress = False
-        spinner = self.query_one("#activity-spinner", ActivitySpinner)
+        try:
+            spinner = self.query_one("#activity-spinner", ActivitySpinner)
+        except NoMatches:
+            return
         spinner.set_ready(True)
 
     def _begin_leaving_home(self) -> None:
