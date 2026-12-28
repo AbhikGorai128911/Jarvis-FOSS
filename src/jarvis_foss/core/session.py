@@ -46,12 +46,14 @@ class FuzzyConfirmation:
 class ContactConfirmation:
     """A resolved contact action waiting for "yes"/"y" confirmation.
 
-    ``action`` is ``"call"`` now and can be extended for SMS later. The
-    contact details stay only in session state, never in a Request envelope.
+    ``action`` is ``"call"`` or ``"sms"`` (with the drafted message). Contact
+    details and messages stay only in session state, never in a Request
+    envelope.
     """
 
     action: str
     contact: Contact
+    message: str = ""
 
 
 @dataclass
@@ -60,6 +62,14 @@ class ContactChoices:
 
     action: str
     contacts: tuple[Contact, ...]
+    message: str = ""
+
+
+@dataclass
+class SmsDraft:
+    """An SMS target waiting for the user to provide the message."""
+
+    target: str
 
 
 class ConversationSession:
@@ -70,6 +80,7 @@ class ConversationSession:
         self.confirmation: FuzzyConfirmation | None = None
         self.contact_confirmation: ContactConfirmation | None = None
         self.contact_choices: ContactChoices | None = None
+        self.sms_draft: SmsDraft | None = None
 
     @property
     def has_pending(self) -> bool:
@@ -78,6 +89,7 @@ class ConversationSession:
             or self.confirmation is not None
             or self.contact_confirmation is not None
             or self.contact_choices is not None
+            or self.sms_draft is not None
         )
 
     def clear(self) -> None:
@@ -85,6 +97,7 @@ class ConversationSession:
         self.confirmation = None
         self.contact_confirmation = None
         self.contact_choices = None
+        self.sms_draft = None
 
     reset = clear
 
@@ -115,6 +128,11 @@ class ConversationSession:
         self.clear()
         self.contact_choices = choices
         return choices
+
+    def set_sms_draft(self, draft: SmsDraft) -> SmsDraft:
+        self.clear()
+        self.sms_draft = draft
+        return draft
 
 
 #: Intents allowed to run immediately after a typo correction.
@@ -299,6 +317,7 @@ __all__ = [
     "DIRECT_FUZZY_INTENTS",
     "FollowUp",
     "FuzzyConfirmation",
+    "SmsDraft",
     "Session",
     "classify_followup",
     "is_cancel",

@@ -25,6 +25,7 @@ FOLLOWUP_MESSAGES = {
 
 FUZZY_CONFIRMATION_TEMPLATE = "Did you mean: {command}?"
 CANCELLED_MESSAGE = "Cancelled."
+SMS_MESSAGE_PROMPT = "What should I say?"
 
 
 def followup_prompt(kind: str) -> str:
@@ -40,6 +41,14 @@ def format_fuzzy_confirmation(command: str) -> str:
 def format_cancelled() -> str:
     """Return the short acknowledgement after dropping a pending prompt."""
     return CANCELLED_MESSAGE
+
+
+def format_sms_sent(name: str) -> str:
+    """Return the success line after handing an SMS to the phone."""
+    label = str(name).strip()
+    if label:
+        return f"SMS to {label} handed to phone. Check Messages."
+    return "SMS handed to phone. Check Messages."
 
 
 # ---------------------------------------------------------------------------
@@ -58,6 +67,8 @@ def format_parse_error(exc: Any) -> str:
             f"Unknown command: '{ctx.get('command', '')}'. "
             "Type /help to see available commands."
         )
+    if kind == "message_guidance":
+        return "Say sms to send a text."
     if kind == "camera_usage":
         return "Usage: camera info"
     if kind == "audio_usage":
@@ -130,6 +141,8 @@ def format_parse_error(exc: Any) -> str:
         return "Usage: contacts [name]"
     if kind == "call_usage":
         return "Usage: call <name or number>"
+    if kind == "sms_usage":
+        return "Usage: sms <name or number> [message]"
     if kind == "invalid_phone_number":
         return "Invalid phone number: *, # and commas are not allowed."
     if kind == "pick_invalid_name":
@@ -193,6 +206,8 @@ def format_parse_error(exc: Any) -> str:
         return "I can't check the file picker state."
     if kind == "query_call":
         return "I can't check the call state."
+    if kind == "query_sms":
+        return "I can't check the message state."
     if kind == "percent_range":
         return (
             f"Percentage {ctx.get('value', 0)} must be between 0 and 100."
@@ -866,6 +881,11 @@ def render_response(response: Response) -> str:
         name = str(info.get("name", "")).strip()
         return f"Calling {name}..." if name else "Calling..."
 
+    if intent == "sms.request":
+        info = _as_dict(data)
+        name = str(info.get("name", "")).strip()
+        return format_sms_sent(name)
+
     if intent == "dialog.ask":
         if isinstance(data, dict):
             if data.get("cancelled"):
@@ -887,9 +907,11 @@ __all__ = [
     "CANCELLED_MESSAGE",
     "FOLLOWUP_MESSAGES",
     "FUZZY_CONFIRMATION_TEMPLATE",
+    "SMS_MESSAGE_PROMPT",
     "followup_prompt",
     "format_cancelled",
     "format_fuzzy_confirmation",
+    "format_sms_sent",
     "format_parse_error",
     "format_platform_error",
     "build_parse_error",

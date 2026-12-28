@@ -323,6 +323,14 @@ REGISTRY: dict[str, IntentSpec] = {
         needs_confirmation=True,
         help_text="Call a contact or number (call <name|number>).",
     ),
+    "sms.request": IntentSpec(
+        name="sms.request",
+        args=(
+            ArgSpec(name="target", type="string", required=True),
+        ),
+        needs_confirmation=True,
+        help_text="Send an SMS to a contact or number.",
+    ),
 }
 
 #: Convenient alias used by callers/tests.

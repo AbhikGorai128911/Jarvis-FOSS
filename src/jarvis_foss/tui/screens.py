@@ -82,6 +82,8 @@ HELP_TEXT = (
     "  contacts <name>  Find contact number\n"
     "  call <name|number>  Phone call\n"
     "  (also: phone, ring)\n"
+    "  sms <name|number> <message>  Send SMS\n"
+    "  (also: text, send sms)\n"
     "  notifications   List notifications\n"
     "  notification [text]  List or notify\n"
     "\n"

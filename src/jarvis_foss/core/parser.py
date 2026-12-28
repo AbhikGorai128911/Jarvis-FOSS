@@ -20,6 +20,7 @@ from jarvis_foss.core.nlu.lexicon import (
     GENERAL_ARTICLES,
     PICK_LEADING_GRAMMAR,
     PICK_OBJECTS,
+    QUERY_WORDS,
     SCAN_NATURAL_LEADING,
     SCAN_OBJECTS,
     WIFI_SCAN_PATH_WORDS,
@@ -572,6 +573,333 @@ def _contact_has_possessive(token: str) -> bool:
 _CALL_VERBS = frozenset({"call", "phone", "ring"})
 _CALL_FORBIDDEN_CHARS = ("*", "#", ",")
 
+_SMS_FORBIDDEN_CHARS = ("*", "#", ",")
+_SMS_MESSAGE_STARTERS = frozenset(
+    {
+        "i",
+        "im",
+        "you",
+        "we",
+        "they",
+        "please",
+        "will",
+        "would",
+        "can",
+        "could",
+        "should",
+        "am",
+        "is",
+        "are",
+        "was",
+        "were",
+        "do",
+        "does",
+        "did",
+        "not",
+        "never",
+        "don",
+        "call",
+        "tell",
+        "come",
+        "running",
+    }
+)
+_SMS_DOMAIN_TOKENS = frozenset(
+    {
+        "sms",
+        "text",
+        "texts",
+        "texted",
+        "texting",
+        "message",
+        "messages",
+        "messaged",
+        "messaging",
+    }
+)
+_SMS_QUESTION_STARTERS = frozenset(QUERY_WORDS) | frozenset(
+    {
+        "what",
+        "who",
+        "when",
+        "where",
+        "why",
+        "how",
+        "should",
+        "can",
+        "could",
+        "would",
+        "will",
+    }
+)
+_SMS_CONNECTOR_PREFIX_RE = re.compile(
+    r"^(?:that|saying)(?![\w'’])(?:[\s,:\-]+|$)", re.IGNORECASE
+)
+_SMS_LONE_I_RE = re.compile(r"(?<![\w'’])i(?![\w'’])")
+_SMS_PHONE_CHARS = frozenset("0123456789+-.()")
+_MESSAGE_ONLY_WORDS = frozenset({"message", "messages"})
+_SEND_TRANSPORT_WORDS = ("sms", "text", "message", "messages")
+_MESSAGE_COMMAND_ARTICLES = frozenset({"a", "an", "the", "some"})
+
+
+def format_sms_message(raw: str) -> str:
+    """Normalize an SMS draft: drop leading that/saying, capitalize.
+
+    Everything else (case, spaces, emoji, punctuation) is preserved exactly.
+    """
+    message = str(raw).strip()
+    while True:
+        updated = _SMS_CONNECTOR_PREFIX_RE.sub(
+            "", message, count=1
+        ).lstrip()
+        if updated == message:
+            break
+        message = updated
+    if not message:
+        return ""
+    message = _SMS_LONE_I_RE.sub("I", message)
+    chars = list(message)
+    for index, char in enumerate(chars):
+        if char.isalpha():
+            chars[index] = char.upper()
+            break
+    return "".join(chars)
+
+
+def _leading_negation(tokens: list[str]) -> tuple[int, bool]:
+    index = 0
+    negated = False
+    phrases = (("do", "not"), ("never",), ("not",))
+    while index < len(tokens):
+        for phrase in phrases:
+            if tuple(tokens[index : index + len(phrase)]) == phrase:
+                index += len(phrase)
+                negated = True
+                break
+        else:
+            break
+    return index, negated
+
+
+def _sms_header_end(tokens: list[str]) -> int | None:
+    """Return the token index where an SMS target starts, or None."""
+    if not tokens:
+        return None
+    if tokens[0] in ("sms", "text"):
+        index = 1
+        if index < len(tokens) and tokens[index] == "to":
+            index += 1
+        return index
+    if tokens[0] == "send":
+        index = 1
+        if index < len(tokens) and tokens[index] in ("a", "an", "the"):
+            index += 1
+        if index >= len(tokens) or tokens[index] not in ("sms", "text"):
+            return None
+        index += 1
+        if index < len(tokens) and tokens[index] in (
+            "message",
+            "messages",
+        ):
+            index += 1
+        if index < len(tokens) and tokens[index] == "to":
+            index += 1
+        return index
+    return None
+
+
+def _one_edit_apart(first: str, second: str) -> bool:
+    """Return True for a single insert/delete/substitute/transposition."""
+    if first == second:
+        return False
+    if abs(len(first) - len(second)) > 1:
+        return False
+    if len(first) == len(second):
+        diff = [i for i in range(len(first)) if first[i] != second[i]]
+        if len(diff) == 1:
+            return True
+        return (
+            len(diff) == 2
+            and diff[1] == diff[0] + 1
+            and first[diff[0]] == second[diff[1]]
+            and first[diff[1]] == second[diff[0]]
+        )
+    short, long = (first, second) if len(first) < len(second) else (second, first)
+    index = 0
+    skipped = False
+    for char in long:
+        if index < len(short) and short[index] == char:
+            index += 1
+        elif skipped:
+            return False
+        else:
+            skipped = True
+    return index == len(short)
+
+
+def _message_command_request(tokens: list[str]) -> bool:
+    """Return True for 'message ...' / 'send [a] message ...' requests."""
+    if not tokens:
+        return False
+    if tokens[0] in _MESSAGE_ONLY_WORDS:
+        return True
+    if tokens[0] != "send":
+        return False
+    index = 1
+    if index < len(tokens) and tokens[index] in ("a", "an", "the"):
+        index += 1
+    if index < len(tokens) and tokens[index] in _MESSAGE_ONLY_WORDS:
+        return True
+    # Also catch "send Mom a message ..." while leaving notification/toast
+    # phrases such as "send a notification saying a message" alone.
+    for position in range(1, len(tokens) - 1):
+        if (
+            tokens[position] in _MESSAGE_COMMAND_ARTICLES
+            and tokens[position + 1] in _MESSAGE_ONLY_WORDS
+        ):
+            before = tokens[1:position]
+            if any(
+                token in ("notification", "notifications", "toast")
+                for token in before
+            ):
+                continue
+            return True
+    return False
+
+
+def _send_transport_typo(tokens: list[str]) -> bool:
+    """Return True for 'send a <typo of sms/text/message> ...' phrases."""
+    if not tokens or tokens[0] != "send":
+        return False
+    index = 1
+    if index < len(tokens) and tokens[index] in ("a", "an", "the"):
+        index += 1
+    if index >= len(tokens):
+        return False
+    token = tokens[index]
+    if token in _SEND_TRANSPORT_WORDS or len(token) < 3:
+        return False
+    return any(
+        _one_edit_apart(token, word) for word in _SEND_TRANSPORT_WORDS
+    )
+
+
+def _raw_token_is_phoneish(raw: str) -> bool:
+    value = re.sub(r"[?!,;:]+$", "", raw.strip())
+    if not value or not any(char.isdigit() for char in value):
+        return False
+    return all(char in _SMS_PHONE_CHARS for char in value)
+
+
+def _parse_sms_request(text: str, aligned: Any) -> Request | None:
+    """Match ``sms/text/send sms`` phrases, preserving the exact message."""
+    tokens = list(aligned.tokens)
+    if not tokens:
+        return None
+
+    neg_end, negated = _leading_negation(tokens)
+    if negated:
+        rest = tokens[neg_end:]
+        if (
+            _sms_header_end(rest) is not None
+            or _message_command_request(rest)
+        ):
+            raise ParseError("noop", {"kind": "noop"})
+        return None
+
+    header = _sms_header_end(tokens)
+    if header is None:
+        if (
+            tokens[0] in _SMS_QUESTION_STARTERS
+            and any(token in _SMS_DOMAIN_TOKENS for token in tokens)
+        ):
+            raise ParseError("query_sms", {"kind": "query_sms"})
+        if _send_transport_typo(tokens):
+            raise ParseError(
+                "unknown_request",
+                {"kind": "unknown_command", "command": tokens[0]},
+            )
+        if _message_command_request(tokens):
+            raise ParseError(
+                "unknown_request", {"kind": "message_guidance"}
+            )
+        return None
+    if header >= len(tokens):
+        raise ParseError("missing_argument", {"kind": "sms_usage"})
+
+    def span(index: int) -> tuple[int, int]:
+        raw_index = aligned.token_raw[index]
+        return aligned.raw_spans[raw_index]
+
+    connector_index: int | None = None
+    for index in range(header + 1, len(tokens)):
+        if tokens[index] not in ("that", "saying"):
+            continue
+        preceding = tokens[header:index]
+        if any(token in _SMS_MESSAGE_STARTERS for token in preceding):
+            continue
+        connector_index = index
+        break
+
+    if connector_index is not None:
+        target_start = span(header)[0]
+        target_end = span(connector_index)[0]
+        message_start = span(connector_index)[1]
+        target_raw = text[target_start:target_end]
+        message_raw = text[message_start:]
+    else:
+        target_start = span(header)[0]
+        end_index = header
+        first_raw = text[span(header)[0] : span(header)[1]]
+        if _raw_token_is_phoneish(first_raw):
+            while end_index + 1 < len(tokens):
+                next_raw = text[
+                    span(end_index + 1)[0] : span(end_index + 1)[1]
+                ]
+                if not _raw_token_is_phoneish(next_raw):
+                    break
+                end_index += 1
+        else:
+            # A multi-word contact name followed directly by a message
+            # ("sms Fake Mom i will be late") ends where the message starts.
+            for index in range(header + 1, len(tokens)):
+                token = tokens[index]
+                if token in _SMS_MESSAGE_STARTERS or token.startswith(
+                    ("i'", "i’")
+                ):
+                    end_index = index - 1
+                    break
+        target_end = span(end_index)[1]
+        target_raw = text[target_start:target_end]
+        message_raw = text[target_end:]
+
+    target = _strip_outer_quote_pair(target_raw.strip()).strip()
+    target = re.sub(r"[?!.,;:]+$", "", target).strip()
+    if not target:
+        raise ParseError("missing_argument", {"kind": "sms_usage"})
+    if any(char in target for char in _SMS_FORBIDDEN_CHARS):
+        raise ParseError(
+            "invalid_argument", {"kind": "invalid_phone_number"}
+        )
+    if looks_like_phone_number(target):
+        try:
+            normalize_phone_number(target)
+        except PhoneNumberError:
+            raise ParseError(
+                "invalid_argument", {"kind": "invalid_phone_number"}
+            )
+
+    if text.rstrip().endswith("?") and not message_raw.strip():
+        raise ParseError("query_sms", {"kind": "query_sms"})
+    message = format_sms_message(message_raw)
+    # Keep the draft message and raw phrase out of the serialized envelope.
+    request = _request("sms.request", {"target": target}, "sms.request", "sms")
+    if message:
+        # The draft rides outside the serialized envelope so /debug and
+        # request logs never contain the message text.
+        request._sms_message = message  # type: ignore[attr-defined]
+    return request
+
 
 def _parse_call_request(text: str, aligned: Any) -> Request | None:
     """Match ``call/phone/ring <name or number>`` phrases only."""
@@ -755,6 +1083,9 @@ def _parse_command(
 ) -> Request:
     aligned = analyze(text)
     tokens = list(aligned.tokens)
+    sms_request = _parse_sms_request(text, aligned)
+    if sms_request is not None:
+        return sms_request
     if _is_location_share(tokens):
         raise ParseError("noop", {"kind": "noop"})
 
@@ -820,8 +1151,8 @@ def _parse_command(
                     ):
                         raise corrected_error
                     raise original_error
-                # Never fuzzy-match into a phone call.
-                if corrected.intent == "call.request":
+                # Never fuzzy-match into a phone call or SMS.
+                if corrected.intent in ("call.request", "sms.request"):
                     raise original_error
                 corrected.source = {
                     "text": original_text,
@@ -1217,6 +1548,7 @@ __all__ = [
     "FILE_COMMANDS",
     "VOLUME_STREAMS",
     "VOLUME_STREAM_ALIASES",
+    "format_sms_message",
     "parse_command",
     "parse_request",
 ]

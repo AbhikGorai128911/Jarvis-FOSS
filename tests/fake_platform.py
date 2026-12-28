@@ -23,6 +23,7 @@ class FakePlatform(Platform):
         raise_on_speak: Exception | None = None,
         raise_on_wifi: Exception | None = None,
         raise_on_location: Exception | None = None,
+        raise_on_send_sms: Exception | None = None,
     ) -> None:
         self._battery = battery or BatteryInfo(percentage=50, status="CHARGING")
         self._raise_on_battery = raise_on_battery
@@ -36,6 +37,7 @@ class FakePlatform(Platform):
         self._raise_on_speak = raise_on_speak
         self._raise_on_wifi = raise_on_wifi
         self._raise_on_location = raise_on_location
+        self._raise_on_send_sms = raise_on_send_sms
         self.torch_calls: list[bool] = []
         self.wake_calls: list[bool] = []
         self.wifi_set_calls: list[bool] = []
@@ -105,6 +107,7 @@ class FakePlatform(Platform):
         self.contacts_calls = 0
         self.find_contacts_calls: list[str] = []
         self.call_calls: list[str] = []
+        self.send_sms_calls: list[tuple[str, str]] = []
 
     async def get_battery(self) -> BatteryInfo:
         self.battery_calls += 1
@@ -248,6 +251,12 @@ class FakePlatform(Platform):
 
     async def call_number(self, number: str) -> dict:
         self.call_calls.append(number)
+        return {}
+
+    async def send_sms(self, number: str, message: str) -> dict:
+        if self._raise_on_send_sms is not None:
+            raise self._raise_on_send_sms
+        self.send_sms_calls.append((number, message))
         return {}
 
     # --- notifications ---

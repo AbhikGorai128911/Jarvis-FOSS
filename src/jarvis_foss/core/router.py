@@ -15,6 +15,7 @@ from jarvis_foss.core.contacts import (
     PhoneNumberError,
     contacts_from_entries,
     format_contact_confirmation,
+    format_sms_confirmation,
     looks_like_phone_number,
     match_contacts,
     normalize_phone_number,
@@ -27,8 +28,13 @@ from jarvis_foss.core.envelope import (
     next_request_id,
 )
 from jarvis_foss.core.nlu.fuzzy import correct_typos
-from jarvis_foss.core.parser import ParseError, parse_command
+from jarvis_foss.core.parser import (
+    ParseError,
+    format_sms_message,
+    parse_command,
+)
 from jarvis_foss.core.responder import (
+    SMS_MESSAGE_PROMPT,
     build_error,
     build_invalid_request_error,
     build_parse_error,
@@ -38,12 +44,14 @@ from jarvis_foss.core.responder import (
     followup_prompt,
     format_cancelled,
     format_fuzzy_confirmation,
+    format_sms_sent,
 )
 from jarvis_foss.core.session import (
     ContactChoices,
     ContactConfirmation,
     ConversationSession,
     FuzzyConfirmation,
+    SmsDraft,
     classify_followup,
     is_cancel,
     is_direct_fuzzy,
@@ -53,10 +61,20 @@ from jarvis_foss.core.session import (
 )
 from jarvis_foss.platforms.base import Platform, PlatformError
 
-#: Labels shared by contact lookup/confirmation (extend for SMS later).
+#: Labels shared by contact lookup/confirmation.
 _CONTACT_ACTION_LABELS = {
     "call": "Call",
+    "sms": "Send SMS",
 }
+
+
+def _contact_confirmation_message(
+    action: str, contact: Contact, message: str = ""
+) -> str:
+    if action == "sms":
+        return format_sms_confirmation(contact, message)
+    label = _CONTACT_ACTION_LABELS.get(action, action.title())
+    return format_contact_confirmation(label, contact)
 
 
 def _make_response(
@@ -287,17 +305,54 @@ class CommandRouter:
             if picked is not None:
                 self._session.clear()
                 self._session.set_contact_confirmation(
-                    ContactConfirmation(pending_choices.action, picked)
-                )
-                label = _CONTACT_ACTION_LABELS.get(
-                    pending_choices.action, pending_choices.action.title()
+                    ContactConfirmation(
+                        pending_choices.action,
+                        picked,
+                        pending_choices.message,
+                    )
                 )
                 return self._session_response(
                     "session.confirm",
-                    format_contact_confirmation(label, picked),
+                    _contact_confirmation_message(
+                        pending_choices.action,
+                        picked,
+                        pending_choices.message,
+                    ),
                 )
             self._session.clear()
             # Not a valid choice: fall through and handle it normally.
+
+        if self._session.sms_draft is not None:
+            draft = self._session.sms_draft
+            if is_cancel(raw):
+                self._session.clear()
+                return self._session_response(
+                    "session.cancel", format_cancelled()
+                )
+            message = format_sms_message(raw)
+            if not message:
+                return self._session_response(
+                    "session.followup", SMS_MESSAGE_PROMPT
+                )
+            self._session.clear()
+            try:
+                return await self._start_contact_action(
+                    "sms", draft.target, message=message
+                )
+            except PlatformError as exc:
+                return _make_response(
+                    next_request_id(),
+                    "sms.request",
+                    False,
+                    error=build_platform_error(exc),
+                )
+            except Exception as exc:
+                return _make_response(
+                    next_request_id(),
+                    "sms.request",
+                    False,
+                    error=build_unexpected_error("sms.request", exc),
+                )
 
         if self._session.confirmation is not None:
             if is_cancel(raw):
@@ -529,6 +584,25 @@ class CommandRouter:
                 return await self._start_contact_action(
                     "call", str(args["target"])
                 )
+            elif intent == "sms.request":
+                target = str(args["target"])
+                message = getattr(request, "_sms_message", None)
+                if not isinstance(message, str) or not message.strip():
+                    message = None
+                try:
+                    delattr(request, "_sms_message")
+                except AttributeError:
+                    pass
+                # Never expose the target or message text in the envelope.
+                request.source["text"] = "sms"
+                if message is None:
+                    self._session.set_sms_draft(SmsDraft(target))
+                    return self._session_response(
+                        "session.followup", SMS_MESSAGE_PROMPT
+                    )
+                return await self._start_contact_action(
+                    "sms", target, message=message
+                )
             else:
                 return _make_response(
                     request.id,
@@ -555,10 +629,16 @@ class CommandRouter:
         return _make_response(request.id, intent, True, data=data)
 
     async def _start_contact_action(
-        self, action: str, target: str
+        self,
+        action: str,
+        target: str,
+        message: str | None = None,
     ) -> Response:
         """Resolve a contact/number and ask before performing the action."""
-        label = _CONTACT_ACTION_LABELS.get(action, action.title())
+        response_intent = (
+            "sms.request" if action == "sms" else "phone.call"
+        )
+        sms_message = message if action == "sms" else ""
         cleaned_target = target.strip()
 
         if looks_like_phone_number(cleaned_target):
@@ -567,23 +647,25 @@ class CommandRouter:
             except PhoneNumberError as exc:
                 return _make_response(
                     next_request_id(),
-                    "phone.call",
+                    response_intent,
                     False,
                     error=build_error("invalid_argument", str(exc)),
                 )
             contact = Contact(name="", number=number)
             self._session.set_contact_confirmation(
-                ContactConfirmation(action, contact)
+                ContactConfirmation(action, contact, sms_message or "")
             )
             return self._session_response(
                 "session.confirm",
-                format_contact_confirmation(label, contact),
+                _contact_confirmation_message(
+                    action, contact, sms_message or ""
+                ),
             )
 
         if any(char in cleaned_target for char in ("*", "#", ",")):
             return _make_response(
                 next_request_id(),
-                "phone.call",
+                response_intent,
                 False,
                 error=build_error(
                     "invalid_argument",
@@ -597,7 +679,7 @@ class CommandRouter:
         if match.status == "none":
             return _make_response(
                 next_request_id(),
-                "phone.call",
+                response_intent,
                 False,
                 error=build_error(
                     "not_found",
@@ -606,7 +688,7 @@ class CommandRouter:
             )
         if match.status == "multiple":
             self._session.set_contact_choices(
-                ContactChoices(action, match.contacts)
+                ContactChoices(action, match.contacts, sms_message or "")
             )
             lines = ["Multiple contacts found:"]
             for index, contact in enumerate(match.contacts, start=1):
@@ -620,22 +702,35 @@ class CommandRouter:
 
         contact = match.contacts[0]
         self._session.set_contact_confirmation(
-            ContactConfirmation(action, contact)
+            ContactConfirmation(action, contact, sms_message or "")
         )
         return self._session_response(
             "session.confirm",
-            format_contact_confirmation(label, contact),
+            _contact_confirmation_message(
+                action, contact, sms_message or ""
+            ),
         )
 
     async def _execute_confirmed_contact(
         self, pending: ContactConfirmation
     ) -> Response:
-        """Run a confirmed contact action (call now; SMS can plug in here)."""
+        """Run a confirmed contact action (phone call or SMS)."""
         action = pending.action
         contact = pending.contact
+        response_intent = (
+            "sms.request" if action == "sms" else "phone.call"
+        )
         try:
             if action == "call":
                 await self._platform.call_number(contact.number)
+                data = {"name": contact.display_name}
+            elif action == "sms":
+                message = pending.message
+                await self._platform.send_sms(contact.number, message)
+                success_line = format_sms_sent(contact.display_name)
+                await self._platform.notify(
+                    f"{success_line}\n{message}"
+                )
                 data = {"name": contact.display_name}
             else:
                 return _make_response(
@@ -649,20 +744,20 @@ class CommandRouter:
         except PlatformError as exc:
             return _make_response(
                 next_request_id(),
-                "phone.call",
+                response_intent,
                 False,
                 error=build_platform_error(exc),
             )
         except Exception as exc:
             return _make_response(
                 next_request_id(),
-                "phone.call",
+                response_intent,
                 False,
-                error=build_unexpected_error("phone.call", exc),
+                error=build_unexpected_error(response_intent, exc),
             )
         return _make_response(
             next_request_id(),
-            "phone.call",
+            response_intent,
             True,
             data=data,
         )

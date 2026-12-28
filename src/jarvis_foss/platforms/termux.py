@@ -106,6 +106,7 @@ _TERMUX_API_TOOLS = (
     "termux-media-player",
     "termux-contact-list",
     "termux-telephony-call",
+    "termux-sms-send",
 )
 
 # Slow commands need longer timeouts so they don't freeze the UI.
@@ -237,18 +238,30 @@ class TermuxPlatform(Platform):
         *args: str,
         timeout: float = TIMEOUT_SECONDS,
         expect_json: bool = True,
+        stdin: str | bytes | None = None,
     ) -> Any:
         self._ensure_tools_available()
 
-        proc = await asyncio.create_subprocess_exec(
-            *args,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
+        kwargs: dict[str, Any] = {
+            "stdout": asyncio.subprocess.PIPE,
+            "stderr": asyncio.subprocess.PIPE,
+        }
+        if stdin is not None:
+            kwargs["stdin"] = asyncio.subprocess.PIPE
+        proc = await asyncio.create_subprocess_exec(*args, **kwargs)
 
         try:
+            if stdin is None:
+                communicate = proc.communicate()
+            else:
+                payload = (
+                    stdin.encode("utf-8")
+                    if isinstance(stdin, str)
+                    else stdin
+                )
+                communicate = proc.communicate(input=payload)
             stdout, stderr = await asyncio.wait_for(
-                proc.communicate(), timeout=timeout
+                communicate, timeout=timeout
             )
         except asyncio.TimeoutError:
             proc.kill()
@@ -966,6 +979,28 @@ class TermuxPlatform(Platform):
             clean_number,
             expect_json=False,
         )
+        return {}
+
+    async def send_sms(self, number: str, message: str) -> dict:
+        """Hand an SMS to the phone via termux-sms-send (stdin message)."""
+        try:
+            clean_number = normalize_phone_number(number)
+        except PhoneNumberError as exc:
+            raise PlatformError(str(exc), code="invalid_argument") from exc
+        try:
+            await self._run(
+                "termux-sms-send",
+                "-n",
+                clean_number,
+                expect_json=False,
+                stdin=message,
+            )
+        except MissingTermuxAPIError as exc:
+            if getattr(exc, "code", None) == "timeout":
+                details = getattr(exc, "details", None)
+                if isinstance(details, dict):
+                    details["command"] = "termux-sms-send"
+            raise
         return {}
 
     # --- notifications ---

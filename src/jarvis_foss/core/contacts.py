@@ -149,6 +149,17 @@ def format_contact_confirmation(action_label: str, contact: Contact) -> str:
     return f"{label} {number}?"
 
 
+def format_sms_confirmation(contact: Contact, message: str) -> str:
+    """Return e.g. ``Send SMS to Mom (555-0100) saying "Hi"?``."""
+    name = contact.name.strip()
+    number = contact.number.strip()
+    if name:
+        target = f"{name} ({number})"
+    else:
+        target = number
+    return f'Send SMS to {target} saying "{message}"?'
+
+
 def pick_contact(contacts: Iterable[Contact], answer: str) -> Contact | None:
     """Resolve a reply to a numbered contact-choice list.
 
@@ -199,6 +210,7 @@ __all__ = [
     "PhoneNumberError",
     "contacts_from_entries",
     "format_contact_confirmation",
+    "format_sms_confirmation",
     "looks_like_phone_number",
     "match_contacts",
     "normalize_phone_number",

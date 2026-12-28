@@ -146,5 +146,9 @@ class Platform(ABC):
         """Place a phone call to ``number`` (cleaned to digits with +)."""
 
     @abstractmethod
+    async def send_sms(self, number: str, message: str) -> dict:
+        """Hand an SMS to the phone (cleaned number; message via stdin)."""
+
+    @abstractmethod
     async def list_notifications(self) -> dict:
         """Return the phone's notifications (never logged/saved)."""
