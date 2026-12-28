@@ -90,6 +90,33 @@ class TestSmartExtendedPipeline(unittest.IsolatedAsyncioTestCase):
                 )
             if argv and argv[0] == "termux-media-scan":
                 return _FakeProc(b"Finished scanning 1 file(s)\n")
+            if argv == ["termux-sensor", "-l"]:
+                return _FakeProc(
+                    json.dumps(
+                        {
+                            "sensors": [
+                                "uncali_acc",
+                                "linear_acc",
+                                "bma5xy_acc",
+                                "uncali_mag",
+                                "qmc6308",
+                                "stk3a8x_als",
+                                "orientation",
+                            ]
+                        }
+                    ).encode()
+                )
+            if argv and argv[0] == "termux-sensor" and "-s" in argv:
+                name = argv[argv.index("-s") + 1]
+                values = {
+                    "stk3a8x_als": [2],
+                    "orientation": [152, 0, 0],
+                    "bma5xy_acc": [0.1, 9.8, 0.2],
+                    "qmc6308": [10.0, 20.0, 30.0],
+                }.get(name, [1])
+                return _FakeProc(
+                    json.dumps({name: {"values": values}}).encode()
+                )
             if argv == ["termux-volume"]:
                 return _FakeProc(_streams_json(max_volume))
             if argv == ["termux-battery-status"]:

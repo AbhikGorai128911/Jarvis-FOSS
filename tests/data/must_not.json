@@ -626,5 +626,85 @@
   {
     "text": "pick a file named /etc/x",
     "reason": "safety"
+  },
+  {
+    "text": "light",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "don't turn on the light",
+    "reason": "negation"
+  },
+  {
+    "text": "never turn off the light",
+    "reason": "negation"
+  },
+  {
+    "text": "do not check the light level",
+    "reason": "negation"
+  },
+  {
+    "text": "don't read the light sensor",
+    "reason": "negation"
+  },
+  {
+    "text": "never show how bright it is",
+    "reason": "negation"
+  },
+  {
+    "text": "don't use the compass",
+    "reason": "negation"
+  },
+  {
+    "text": "do not show which direction am i facing",
+    "reason": "negation"
+  },
+  {
+    "text": "never check accelerometer",
+    "reason": "negation"
+  },
+  {
+    "text": "don't read the magnetometer",
+    "reason": "negation"
+  },
+  {
+    "text": "do not check magnetic field",
+    "reason": "negation"
+  },
+  {
+    "text": "is the light on?",
+    "reason": "question"
+  },
+  {
+    "text": "turn on the light bulb",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "turn on the light level",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "don't turn on the flash",
+    "reason": "negation"
+  },
+  {
+    "text": "never turn off the flash",
+    "reason": "negation"
+  },
+  {
+    "text": "do not turn the flash on",
+    "reason": "negation"
+  },
+  {
+    "text": "is the flash on?",
+    "reason": "question"
+  },
+  {
+    "text": "proximity",
+    "reason": "ambiguous"
+  },
+  {
+    "text": "proximity sensor",
+    "reason": "ambiguous"
   }
 ]

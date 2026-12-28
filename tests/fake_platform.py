@@ -72,6 +72,25 @@ class FakePlatform(Platform):
             ]
         }
         self.sensors = {"sensors": ["Touch Sensor", "gravity"]}
+        self.sensor_readings = {
+            "light": {"sensor": "light", "name": "fake_als", "values": [2]},
+            "compass": {
+                "sensor": "compass",
+                "name": "orientation",
+                "values": [152],
+            },
+            "accelerometer": {
+                "sensor": "accelerometer",
+                "name": "fake_acc",
+                "values": [0.0, 9.81, 0.0],
+            },
+            "magnetometer": {
+                "sensor": "magnetometer",
+                "name": "fake_mag",
+                "values": [10.0, 20.0, 30.0],
+            },
+        }
+        self.sensor_read_calls: list[str] = []
         self.network_status = {
             "network_operator_name": "FakeCarrier",
             "network_type": "lte",
@@ -202,6 +221,10 @@ class FakePlatform(Platform):
 
     async def list_sensors(self) -> dict:
         return self.sensors
+
+    async def read_sensor(self, sensor: str) -> dict:
+        self.sensor_read_calls.append(sensor)
+        return self.sensor_readings[sensor]
 
     async def get_network_status(self) -> dict:
         return self.network_status

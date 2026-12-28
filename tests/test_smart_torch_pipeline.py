@@ -59,6 +59,10 @@ class TestSmartTorchPipeline(unittest.IsolatedAsyncioTestCase):
             ("please turn the flashlight on", True, "termux-torch", "on"),
             ("switch off the light", False, "termux-torch", "off"),
             ("can you turn on my torch?", True, "termux-torch", "on"),
+            ("turn the flash off", False, "termux-torch", "off"),
+            ("turn on the flash", True, "termux-torch", "on"),
+            ("flash off", False, "termux-torch", "off"),
+            ("turn on flash light", True, "termux-torch", "on"),
         )
         for phrase, enabled, tool, state in cases:
             with self.subTest(phrase=phrase):
@@ -76,6 +80,16 @@ class TestSmartTorchPipeline(unittest.IsolatedAsyncioTestCase):
         cases = (
             (
                 "don't turn off the torch",
+                "noop",
+                "Okay, doing nothing.",
+            ),
+            (
+                "don't turn on the flash",
+                "noop",
+                "Okay, doing nothing.",
+            ),
+            (
+                "never turn off the flash",
                 "noop",
                 "Okay, doing nothing.",
             ),

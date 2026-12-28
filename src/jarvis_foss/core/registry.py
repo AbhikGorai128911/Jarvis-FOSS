@@ -188,6 +188,22 @@ REGISTRY: dict[str, IntentSpec] = {
         name="sensor.list",
         help_text="List device sensors (sensors).",
     ),
+    "sensor.light": IntentSpec(
+        name="sensor.light",
+        help_text="Read ambient light level (light level).",
+    ),
+    "sensor.compass": IntentSpec(
+        name="sensor.compass",
+        help_text="Read compass heading (compass).",
+    ),
+    "sensor.accelerometer": IntentSpec(
+        name="sensor.accelerometer",
+        help_text="Read accelerometer axes (accelerometer).",
+    ),
+    "sensor.magnetometer": IntentSpec(
+        name="sensor.magnetometer",
+        help_text="Read magnetic field (magnetometer).",
+    ),
     "network.status": IntentSpec(
         name="network.status",
         help_text="Show mobile network status (network).",

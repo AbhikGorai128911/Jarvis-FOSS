@@ -4842,5 +4842,385 @@
         "<PICK_PATH>"
       ]
     ]
+  },
+  {
+    "text": "light level",
+    "intent": "sensor.light",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "stk3a8x_als",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "light sensor",
+    "intent": "sensor.light",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "stk3a8x_als",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "how bright is it",
+    "intent": "sensor.light",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "stk3a8x_als",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "ambient light",
+    "intent": "sensor.light",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "stk3a8x_als",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "what is the light level",
+    "intent": "sensor.light",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "stk3a8x_als",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "check the light sensor",
+    "intent": "sensor.light",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "stk3a8x_als",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "show my light level",
+    "intent": "sensor.light",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "stk3a8x_als",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "light intensity",
+    "intent": "sensor.light",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "stk3a8x_als",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "compass",
+    "intent": "sensor.compass",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "orientation",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "which direction am i facing",
+    "intent": "sensor.compass",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "orientation",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "show my compass",
+    "intent": "sensor.compass",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "orientation",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "what direction am i facing",
+    "intent": "sensor.compass",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "orientation",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "accelerometer",
+    "intent": "sensor.accelerometer",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "bma5xy_acc",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "accelerometer sensor",
+    "intent": "sensor.accelerometer",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "bma5xy_acc",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "read accelerometer",
+    "intent": "sensor.accelerometer",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "bma5xy_acc",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "show accelerometer reading",
+    "intent": "sensor.accelerometer",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "bma5xy_acc",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "magnetometer",
+    "intent": "sensor.magnetometer",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "qmc6308",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "magnetic field",
+    "intent": "sensor.magnetometer",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "qmc6308",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "show magnetic field",
+    "intent": "sensor.magnetometer",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "qmc6308",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "read magnetometer",
+    "intent": "sensor.magnetometer",
+    "argv": [
+      [
+        "termux-sensor",
+        "-l"
+      ],
+      [
+        "termux-sensor",
+        "-s",
+        "qmc6308",
+        "-n",
+        "1"
+      ]
+    ]
+  },
+  {
+    "text": "turn on the light",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "on"
+      ]
+    ]
+  },
+  {
+    "text": "turn the flash off",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
+  },
+  {
+    "text": "turn on the flash",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "on"
+      ]
+    ]
+  },
+  {
+    "text": "flash off",
+    "intent": "torch.set",
+    "argv": [
+      [
+        "termux-torch",
+        "off"
+      ]
+    ]
   }
 ]

@@ -106,6 +106,10 @@ class Platform(ABC):
         """Return the list of device sensors."""
 
     @abstractmethod
+    async def read_sensor(self, sensor: str) -> dict:
+        """Read one sensor category (light, compass, accel, mag)."""
+
+    @abstractmethod
     async def get_network_status(self) -> dict:
         """Return allowlisted mobile network status fields only."""
 

@@ -23,7 +23,7 @@ DROP_WORDS = ("please", "jarvis")
 DROP_PHRASES = ("can you", "could you", "would you", "will you")
 
 # Torch synonyms: each entry may be one or more tokens.
-TORCH = ("torch", "flashlight", "flash light", "light")
+TORCH = ("torch", "flashlight", "flash light", "light", "flash")
 
 ON = "on"
 OFF = "off"
@@ -54,6 +54,18 @@ DOMAIN_WORDS = (
     "sim",
     "sensor",
     "sensors",
+    "light",
+    "lux",
+    "bright",
+    "compass",
+    "heading",
+    "direction",
+    "facing",
+    "accelerometer",
+    "acceleration",
+    "magnetometer",
+    "magnetic",
+    "field",
     "sound",
     "location",
     "gps",
@@ -623,6 +635,34 @@ FOR_WORDS = ("for",)
 SCREEN_WORDS = ("screen",)
 VIBRATE_UNITS = ("second", "seconds")
 
+# Shared optional lead-in for sensor reading phrases.
+_SENSOR_READ_LEAD = (
+    {
+        "kind": "optional",
+        "words": (
+            "show",
+            "check",
+            "get",
+            "read",
+            "measure",
+            "display",
+            "view",
+            "tell",
+            "give",
+            "report",
+        ),
+    },
+    {"kind": "optional", "words": ("me", "us")},
+    {"kind": "optional", "words": ("what", "which")},
+    {"kind": "optional", "words": ("is", "are")},
+    {"kind": "optional", "words": ("about",)},
+    {
+        "kind": "optional",
+        "words": ("the", "a", "an", "my", "our", "your"),
+    },
+    {"kind": "optional", "words": ("current", "phone", "device")},
+)
+
 # A pattern element is one of:
 #   {"kind": "literal", "word": "..."}
 #   {"kind": "optional", "words": (...)}
@@ -937,6 +977,96 @@ PATTERNS = (
             {"kind": "optional", "words": ("are", "do", "does")},
             {"kind": "optional", "words": ("there", "i", "we", "you")},
             {"kind": "optional", "words": ("have", "got", "available", "supported")},
+        ),
+    },
+    # --- sensor readings ---
+    {
+        "rule": "sensor.light.smart",
+        "intent": "sensor.light",
+        "elements": _SENSOR_READ_LEAD
+        + (
+            {
+                "kind": "synonym",
+                "phrases": (
+                    "light level",
+                    "light levels",
+                    "light sensor",
+                    "light reading",
+                    "light intensity",
+                    "ambient light",
+                    "ambient light sensor",
+                    "ambient light level",
+                    "lux",
+                ),
+            },
+        ),
+    },
+    {
+        "rule": "sensor.light.smart.how_bright",
+        "intent": "sensor.light",
+        "elements": (
+            {"kind": "literal", "word": "how"},
+            {"kind": "literal", "word": "bright"},
+            {"kind": "literal", "word": "is"},
+            {"kind": "literal", "word": "it"},
+            {"kind": "optional", "words": ("now", "outside")},
+        ),
+    },
+    {
+        "rule": "sensor.compass.smart",
+        "intent": "sensor.compass",
+        "elements": _SENSOR_READ_LEAD
+        + (
+            {
+                "kind": "synonym",
+                "phrases": (
+                    "compass",
+                    "compass heading",
+                    "compass reading",
+                    "heading",
+                    "which direction am i facing",
+                    "which direction i am facing",
+                    "direction am i facing",
+                    "what direction am i facing",
+                    "which way am i facing",
+                    "way am i facing",
+                ),
+            },
+        ),
+    },
+    {
+        "rule": "sensor.accelerometer.smart",
+        "intent": "sensor.accelerometer",
+        "elements": _SENSOR_READ_LEAD
+        + (
+            {
+                "kind": "synonym",
+                "phrases": (
+                    "accelerometer",
+                    "accelerometer sensor",
+                    "accelerometer reading",
+                    "accelerometer sensor reading",
+                    "accel",
+                ),
+            },
+        ),
+    },
+    {
+        "rule": "sensor.magnetometer.smart",
+        "intent": "sensor.magnetometer",
+        "elements": _SENSOR_READ_LEAD
+        + (
+            {
+                "kind": "synonym",
+                "phrases": (
+                    "magnetometer",
+                    "magnetometer sensor",
+                    "magnetometer reading",
+                    "magnetic field",
+                    "magnetic field sensor",
+                    "magnetic field reading",
+                ),
+            },
         ),
     },
     # --- sensor.list ---

@@ -5,6 +5,7 @@ Pure standard library; no Termux or Textual imports.
 
 from __future__ import annotations
 
+import math
 import textwrap
 from typing import Any
 
@@ -472,6 +473,78 @@ def _render_sensors(data: Any) -> str:
     return "\n".join(f"- {sensor}" for sensor in sensors)
 
 
+_COMPASS_DIRECTIONS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+
+
+def _sensor_reading_values(data: Any) -> list[float]:
+    info = _as_dict(data)
+    raw = info.get("values")
+    if not isinstance(raw, (list, tuple)):
+        return []
+    values: list[float] = []
+    for item in raw:
+        try:
+            values.append(float(item))
+        except (TypeError, ValueError):
+            return []
+    return values
+
+
+def _format_compact_number(value: float) -> str:
+    if value == int(value):
+        return str(int(value))
+    return f"{value:.6f}".rstrip("0").rstrip(".")
+
+
+def _render_sensor_light(data: Any) -> str:
+    values = _sensor_reading_values(data)
+    if not values:
+        return "No reading from light sensor."
+    return f"Light: {_format_compact_number(values[0])} lux"
+
+
+
+def _render_sensor_compass(data: Any) -> str:
+    values = _sensor_reading_values(data)
+    if not values:
+        return "No reading from compass sensor."
+    heading = values[0] % 360
+    # Round to a whole number and wrap again so 359.6 shows 0, never 360.
+    whole_heading = int(heading + 0.5) % 360
+    index = int(((whole_heading + 22.5) % 360) // 45)
+    direction = _COMPASS_DIRECTIONS[index]
+    return f"Heading: {whole_heading}° ({direction})"
+
+
+def _render_sensor_accelerometer(data: Any) -> str:
+    values = _sensor_reading_values(data)
+    if len(values) < 3:
+        return "No reading from accelerometer sensor."
+    return "\n".join(
+        (
+            f"x: {values[0]:.2f} m/s²",
+            f"y: {values[1]:.2f} m/s²",
+            f"z: {values[2]:.2f} m/s²",
+        )
+    )
+
+
+def _render_sensor_magnetometer(data: Any) -> str:
+    values = _sensor_reading_values(data)
+    if len(values) < 3:
+        return "No reading from magnetometer sensor."
+    x, y, z = values[0], values[1], values[2]
+    total = math.sqrt(x * x + y * y + z * z)
+    return "\n".join(
+        (
+            f"x: {x:.1f} µT",
+            f"y: {y:.1f} µT",
+            f"z: {z:.1f} µT",
+            f"total: {total:.1f} µT",
+        )
+    )
+
+
 def _contact_entries(data: Any) -> list[tuple[str, str]]:
     contacts = data.get("contacts", []) if isinstance(data, dict) else data
     if not isinstance(contacts, (list, tuple)):
@@ -700,6 +773,18 @@ def render_response(response: Response) -> str:
 
     if intent == "sensor.list":
         return _render_sensors(data)
+
+    if intent == "sensor.light":
+        return _render_sensor_light(data)
+
+    if intent == "sensor.compass":
+        return _render_sensor_compass(data)
+
+    if intent == "sensor.accelerometer":
+        return _render_sensor_accelerometer(data)
+
+    if intent == "sensor.magnetometer":
+        return _render_sensor_magnetometer(data)
 
     if intent == "network.status":
         return _render_network(data)

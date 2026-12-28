@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 import os
 from datetime import datetime
@@ -23,6 +24,43 @@ from jarvis_foss.platforms.base import (
 TIMEOUT_SECONDS = 10.0
 #: Base directory for Jarvis media (outside the repo).
 _MEDIA_ROOT = os.path.expanduser("~/jarvis-media")
+
+#: Sensor readings can take a little while to settle on the first sample.
+_SENSOR_READ_TIMEOUT_SECONDS = 15.0
+_SENSOR_CLEANUP_TIMEOUT_SECONDS = 5.0
+
+#: Rules for picking the real sensor name from ``termux-sensor -l``.
+#: Names differ per phone/model, so discovery matches tokens/substrings and
+#: the real discovered name (never a category shortcut) is passed to ``-s``.
+_SENSOR_RULES = {
+    "light": {
+        "tokens": ("als", "light", "lux", "lightsensor"),
+        "substrings": ("light", "lux", "stk3a8x_als"),
+        "exclude": (),
+    },
+    "compass": {
+        "tokens": ("orientation",),
+        "substrings": ("orientation",),
+        "exclude": (),
+    },
+    "accelerometer": {
+        "tokens": ("acc", "accel", "accelerometer", "accelerometers"),
+        "substrings": ("accelerometer", "accel"),
+        "exclude": (
+            "uncali",
+            "uncalibrated",
+            "linear",
+            "gravity",
+            "step",
+            "gyro",
+        ),
+    },
+    "magnetometer": {
+        "tokens": ("mag", "magnet", "magnetic", "magnetometer", "magnetometers"),
+        "substrings": ("magnet", "qmc", "akm", "ak099", "mmc", "bmm"),
+        "exclude": ("uncali", "uncalibrated"),
+    },
+}
 
 #: Pick waits for the user to choose a file and for it to finish writing.
 _PICK_TIMEOUT_SECONDS = 120.0
@@ -98,6 +136,40 @@ _COMMON_APPS = {
     "com.android.settings": "Settings",
     "com.termux": "Termux",
 }
+
+
+def _sensor_tokens(name: str) -> set[str]:
+    return {part for part in re.split(r"[^a-z0-9]+", name.casefold()) if part}
+
+
+def _sensor_name_matches(name: str, category: str) -> bool:
+    rule = _SENSOR_RULES[category]
+    lowered = name.casefold()
+    if any(bad in lowered for bad in rule["exclude"]):
+        return False
+    tokens = _sensor_tokens(lowered)
+    if any(token in tokens for token in rule["tokens"]):
+        return True
+    return any(part in lowered for part in rule["substrings"])
+
+
+def _pick_sensor_name(category: str, names: list[str]) -> str | None:
+    for name in names:
+        if _sensor_name_matches(name, category):
+            return name
+    if category == "compass":
+        # Some devices only expose a rotation vector instead of "orientation".
+        for name in names:
+            lowered = name.casefold()
+            if "geomagnetic" in lowered or "game" in lowered:
+                continue
+            tokens = _sensor_tokens(lowered)
+            if "rotation" in tokens and "vector" in tokens:
+                return name
+        for name in names:
+            if "compass" in _sensor_tokens(name.casefold()):
+                return name
+    return None
 
 
 class TermuxPlatform(Platform):
@@ -408,8 +480,8 @@ class TermuxPlatform(Platform):
         return {"networks": networks[:10]}
 
     # --- sensors ---
-    async def list_sensors(self) -> dict:
-        data = await self._run("termux-sensor", "-l")
+    @staticmethod
+    def _sensor_names_from_list(data: Any) -> list[str]:
         sensors: list[str] = []
         if isinstance(data, dict):
             raw_sensors = data.get("sensors", [])
@@ -417,7 +489,115 @@ class TermuxPlatform(Platform):
                 sensors = [str(item) for item in raw_sensors]
         elif isinstance(data, list):
             sensors = [str(item) for item in data]
-        return {"sensors": sensors}
+        return sensors
+
+    async def list_sensors(self) -> dict:
+        data = await self._run("termux-sensor", "-l")
+        return {"sensors": self._sensor_names_from_list(data)}
+
+    @staticmethod
+    def _raise_no_reading(sensor: str) -> None:
+        raise PlatformError(
+            f"No reading from {sensor} sensor.",
+            code="failed",
+            details={"kind": "sensor_no_reading", "sensor": sensor},
+        )
+
+    async def _cleanup_sensor(self) -> None:
+        try:
+            await self._run(
+                "termux-sensor",
+                "-c",
+                timeout=_SENSOR_CLEANUP_TIMEOUT_SECONDS,
+                expect_json=False,
+            )
+        except Exception:
+            pass
+
+    async def read_sensor(self, sensor: str) -> dict:
+        if sensor not in _SENSOR_RULES:
+            raise PlatformError(
+                f"Unknown sensor: {sensor}",
+                code="invalid_argument",
+                details={"kind": "unknown_sensor", "sensor": sensor},
+            )
+        try:
+            listed = await self._run(
+                "termux-sensor",
+                "-l",
+                timeout=_SENSOR_READ_TIMEOUT_SECONDS,
+            )
+            names = self._sensor_names_from_list(listed)
+            name = _pick_sensor_name(sensor, names)
+            if name is None:
+                raise PlatformError(
+                    f"No matching {sensor} sensor found.",
+                    code="not_found",
+                    details={"kind": "sensor_not_found", "sensor": sensor},
+                )
+            raw = await self._run(
+                "termux-sensor",
+                "-s",
+                name,
+                "-n",
+                "1",
+                timeout=_SENSOR_READ_TIMEOUT_SECONDS,
+                expect_json=False,
+            )
+        except MissingTermuxAPIError as exc:
+            if getattr(exc, "code", None) == "timeout":
+                await self._cleanup_sensor()
+            raise
+
+        text = raw.strip() if isinstance(raw, str) else ""
+        if text == "No valid sensors were registered!":
+            raise PlatformError(
+                text,
+                code="not_found",
+                details={
+                    "kind": "sensor_not_registered",
+                    "sensor": sensor,
+                    "sensor_name": name,
+                },
+            )
+        if not text:
+            self._raise_no_reading(sensor)
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            raise PlatformError(
+                code="failed",
+                details={
+                    "kind": "invalid_json",
+                    "command": "termux-sensor",
+                    "text": text,
+                },
+            )
+        if isinstance(payload, dict) and "error" in payload:
+            error_text = str(payload["error"])
+            raise PlatformError(
+                code=self._error_code_for_detail(error_text),
+                details={
+                    "kind": "json_error",
+                    "command": "termux-sensor",
+                    "error": payload["error"],
+                },
+            )
+        if not isinstance(payload, dict):
+            self._raise_no_reading(sensor)
+        entry = payload.get(name)
+        values = entry.get("values") if isinstance(entry, dict) else None
+        if not isinstance(values, list) or not values:
+            self._raise_no_reading(sensor)
+        numeric: list[float] = []
+        for value in values:
+            try:
+                numeric.append(float(value))
+            except (TypeError, ValueError):
+                self._raise_no_reading(sensor)
+        if sensor in ("accelerometer", "magnetometer") and len(numeric) < 3:
+            self._raise_no_reading(sensor)
+        return {"sensor": sensor, "name": name, "values": values}
 
     # --- network / telephony ---
     async def get_network_status(self) -> dict:

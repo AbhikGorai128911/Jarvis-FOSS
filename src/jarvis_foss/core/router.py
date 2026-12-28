@@ -414,6 +414,14 @@ class CommandRouter:
                 data = await self._platform.get_audio_info()
             elif intent == "sensor.list":
                 data = await self._platform.list_sensors()
+            elif intent in (
+                "sensor.light",
+                "sensor.compass",
+                "sensor.accelerometer",
+                "sensor.magnetometer",
+            ):
+                sensor = intent.split(".", 1)[1]
+                data = await self._platform.read_sensor(sensor)
             elif intent == "network.status":
                 data = await self._platform.get_network_status()
             elif intent == "location.get":
