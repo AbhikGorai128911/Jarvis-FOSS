@@ -2,14 +2,17 @@
 
 A FOSS phone assistant — fresh start.
 
-## v0.5 Features
+## v0.6 Features
 - Notifications: `notifications` lists the phone's notifications (app, title, content, when; never logged or saved)
 - The "/" menu: interactive slash menu (`/help`, `/clear`, `/debug`, `/customize`, `/exit`) with filtering, submenus, and swipe scrolling
-- /customize: customize the app, including spinner animation speed (1–10), saved between runs
+- /customize: customize the app, including spinner animation speed (1–10) and default messenger (Ask every time or SMS), saved between runs
 - /debug: toggle debug mode to show the raw request envelope
 - Activity spinner in the input bar while commands run, with adjustable speed
 - Input bar slides down on the first command; key hints follow
 - Contacts search (`contacts <name>`, natural phrases) and "not" negation: "can you please not turn off wifi" replies "Okay, doing nothing."; text inside `say`, `toast` and `clip` payloads is left untouched
+- Phone calls: `call <name>`, `phone <name>`, `ring <name>`, and `call <number>`; case-insensitive contact lookup (exact names win), numbered choice for multiple matches, and a `Call <name> (<number>)?` confirmation that dials only on `yes` or `y`; negation and call-state questions do nothing
+- SMS: `sms <name|number> [message]`, `text ...`, or `send sms to ...` (e.g. `sms <name> that i will be late`); drops a leading `that`/`saying`, asks `What should I say?` when no message is given, asks `Send SMS to <name> (<number>) saying "..."?` and sends only on `yes` or `y`; hands the message to `termux-sms-send` via stdin (SMS delivery is not confirmed), then says `SMS to <name> handed to phone. Check Messages.` and posts a notification; negation and message questions do nothing
+- Messenger menu: `message <name> ...`, `msg <name> ...`, `send a message to ...`, and `tell <name> that ...` open an SMS / WhatsApp choice (arrows, touch, or typing `sms` / `whatsapp`); WhatsApp is a placeholder only ("WhatsApp isn't available yet. It needs internet.") and never sends; `/customize` -> Default messenger saves Ask every time or SMS in `settings.json` (SMS as default skips the menu)
 - Wake lock (`wake on|off`), Wi-Fi toggle (`wifi on|off`), fingerprint (`fingerprint`), `scan <file>`, `pick [name]`
 - Read-only info: `camera info`, `audio info`, `wifi scan` (strongest 10, no BSSID), `sensors`, `network`, full lines shown
 - Sensor readings: `light level` (lux), `compass` (heading + direction), `accelerometer` (x, y, z), and `magnetometer` (x, y, z, total)
