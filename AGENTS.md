@@ -20,3 +20,6 @@
 - `src/jarvis_foss/tui/`: Textual screens, widgets, and theme. Keep the UI responsive by running commands asynchronously.
 - Shared types live in `src/jarvis_foss/core/models.py` only, with no circular imports.
 - Runtime must stay fully offline: no LLM, SMS, or phone calls in v0.1.
+- The "/" menu is for slash commands only (`/help`, `/clear`, `/debug`, `/customize`, `/exit`
+  and the customize submenus). Natural-language requests are never listed or run from the
+  slash menu; they stay in `/help` and are handled by the parser/router only.

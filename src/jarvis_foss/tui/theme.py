@@ -84,6 +84,15 @@ Screen.home #home-hero {
     display: block;
 }
 
+Screen.slash-open #home-hero {
+    display: none;
+}
+
+Screen.home.slash-open {
+    padding: 0 1 0 1;
+    align: left bottom;
+}
+
 #logo {
     width: 100%;
     height: auto;
@@ -112,6 +121,54 @@ Screen.home #home-hero {
 
 Screen.home #output {
     display: none;
+}
+
+#slash-menu {
+    display: none;
+    height: auto;
+    width: 100%;
+    background: #161b22;
+    border: none;
+    border-left: thick #2DD4BF;
+    padding: 0;
+    layout: vertical;
+}
+
+#slash-menu-list {
+    display: block;
+    height: auto;
+    width: 100%;
+    max-height: 100%;
+    background: #161b22;
+    color: #e8eaee;
+    border: none;
+    padding: 0;
+    margin: 0;
+    scrollbar-size: 0 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+#slash-menu-list > .option-list--option {
+    padding: 0;
+}
+
+#slash-menu-list > .option-list--option-highlighted {
+    background: #1f3a3a;
+    color: #e8eaee;
+    text-style: bold;
+}
+
+#slash-menu-list > .option-list--option-disabled {
+    color: #2DD4BF;
+}
+
+#slash-menu-preview {
+    height: 1;
+    width: 100%;
+    background: #10151a;
+    color: #22D3EE;
+    padding: 0;
 }
 
 #input-bar {

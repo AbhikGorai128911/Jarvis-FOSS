@@ -1,0 +1,51 @@
+"""Static entries for the interactive slash menu.
+
+All display labels, descriptions, examples, and run/insert behaviour for
+the "/" menu live in this single data file.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class AppEntry:
+    """An app-level slash command."""
+
+    command: str
+    label: str
+    description: str
+    example: str
+
+
+APP_GROUP_TITLE = "App"
+
+APP_ENTRIES: tuple[AppEntry, ...] = (
+    AppEntry("help", "/help", "Show help", "/help"),
+    AppEntry("clear", "/clear", "Clear output log", "/clear"),
+    AppEntry("debug", "/debug", "Toggle debug mode", "/debug"),
+    AppEntry("customize", "/customize", "Customize app", "/customize"),
+    AppEntry("exit", "/exit", "Quit Jarvis-FOSS", "/exit"),
+)
+
+#: Labels used by the nested Customization submenu.
+CUSTOMIZE_TITLE = "Customization"
+SPINNER_SUBMENU_TITLE = "Spinner animation"
+SPEED_SUBMENU_TITLE = "Speed"
+BACK_LABEL = "< Back"
+SPINNER_ENTRY_LABEL = "Spinner animation"
+SPEED_ENTRY_LABEL = "Speed"
+
+
+__all__ = [
+    "APP_ENTRIES",
+    "APP_GROUP_TITLE",
+    "AppEntry",
+    "BACK_LABEL",
+    "CUSTOMIZE_TITLE",
+    "SPEED_ENTRY_LABEL",
+    "SPEED_SUBMENU_TITLE",
+    "SPINNER_ENTRY_LABEL",
+    "SPINNER_SUBMENU_TITLE",
+]
