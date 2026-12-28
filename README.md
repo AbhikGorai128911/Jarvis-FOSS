@@ -42,8 +42,8 @@ Jarvis-FOSS would never have started without these projects. Thank you to their 
 
 ### Platform
 - [termux/termux-app](https://github.com/termux/termux-app) — Android terminal emulator
-- [termux/termux-api](https://github.com/termux/termux-api) — Termux:API command-line tools
-- [termux/termux-api-package](https://github.com/termux/termux-api-package) — Termux:API Android app
+- [termux/termux-api](https://github.com/termux/termux-api) — Termux:API Android app
+- [termux/termux-api-package](https://github.com/termux/termux-api-package) — Termux:API command-line tools
 - [termux/termux-packages](https://github.com/termux/termux-packages) — Termux package recipes and builds
 - [PickleHik3/Termux-Launcher](https://github.com/PickleHik3/Termux-Launcher) — Termux launcher environment
 

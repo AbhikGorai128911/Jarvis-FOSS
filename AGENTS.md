@@ -8,7 +8,7 @@
 ## Working Rules
 - Make small, incremental changes.
 - Provide a test command for every feature.
-- Never report done until the headless tests pass (`python -m unittest discover -v`).
+- Do not run the test suite. Write the tests; the user runs them.
 - Only the user commits and pushes; the agent never commits or pushes.
 - Never commit secrets, API keys, tokens, or `.env` files.
 - Ask before adding any new dependencies.
