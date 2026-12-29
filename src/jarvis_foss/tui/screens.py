@@ -5,6 +5,7 @@ import json
 from jarvis_foss import __version__
 from jarvis_foss.core.router import CommandRouter
 from jarvis_foss.platforms.base import Platform
+from jarvis_foss.tui.bash_screen import BashScreen
 from jarvis_foss.tui.slash_menu import (
     CommandInput,
     MessengerMenu,
@@ -38,6 +39,7 @@ HOME_SLIDE_DURATION = 0.25
 HELP_TEXT = (
     "App commands (type /command):\n"
     "  /help   Show this help\n"
+    "  /bash   Open a bash shell\n"
     "  /clear  Clear output log\n"
     "  /debug  Toggle debug mode\n"
     "  /customize  Customize app\n"
@@ -119,6 +121,7 @@ class MainScreen(Screen):
         self._is_home = True
         self._debug = False
         self._submit_seq = 0
+        self._bash_history: list[str] = []
         self._slide_token = 0
         self._slide_in_progress = False
         self._spinner_speed = load_spinner_speed()
@@ -563,6 +566,12 @@ class MainScreen(Screen):
 
     def _run_command_text(self, raw: str) -> None:
         slash_name = self._slash_name(raw)
+        if slash_name == "bash":
+            # Only a typed /bash gets here; the parser never sees it.
+            self.app.push_screen(
+                BashScreen(self._bash_history, self._spinner_speed)
+            )
+            return
         if slash_name == "clear":
             self._clear_to_home()
             return

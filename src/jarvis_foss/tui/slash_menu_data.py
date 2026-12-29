@@ -26,6 +26,7 @@ APP_ENTRIES: tuple[AppEntry, ...] = (
     AppEntry("clear", "/clear", "Clear output log", "/clear"),
     AppEntry("debug", "/debug", "Toggle debug mode", "/debug"),
     AppEntry("customize", "/customize", "Customize app", "/customize"),
+    AppEntry("bash", "/bash", "Open a bash shell", "/bash"),
     AppEntry("exit", "/exit", "Quit Jarvis-FOSS", "/exit"),
 )
 
