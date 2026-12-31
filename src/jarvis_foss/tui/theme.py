@@ -67,6 +67,10 @@ Screen {
     scrollbar-size: 0 0;
 }
 
+Screen.jarvis-main {
+    padding: 0 1;
+}
+
 Screen.home {
     align: center middle;
     padding: 0 1 2 1;
@@ -123,6 +127,10 @@ Screen.home.messenger-open {
 
 Screen.home #output {
     display: none;
+}
+
+Screen.jarvis-main #output {
+    padding: 0;
 }
 
 #slash-menu,
@@ -190,6 +198,10 @@ Screen.home #output {
     align: left top;
 }
 
+Screen.jarvis-main #input-bar {
+    padding: 0;
+}
+
 #command-input {
     width: 1fr;
     height: 1;
@@ -198,6 +210,10 @@ Screen.home #output {
     border: none;
     color: #e8eaee;
     padding: 0;
+}
+
+Screen.jarvis-main #command-input {
+    margin: 1 1 0 1;
 }
 
 #command-input:focus {

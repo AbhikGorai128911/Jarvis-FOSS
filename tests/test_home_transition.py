@@ -8,6 +8,7 @@ from textual.widgets import Input
 
 from jarvis_foss.core.models import BatteryInfo
 from jarvis_foss.tui.app import JarvisApp
+from jarvis_foss.tui.screens import HOME_SLIDE_DURATION
 from jarvis_foss.tui.widgets import OutputLog
 from tests.fake_platform import FakePlatform
 
@@ -55,6 +56,10 @@ class TestHomeTransition(unittest.IsolatedAsyncioTestCase):
                     f"Widgets {id_a} ({a}) and {id_b} ({b}) overlap",
                 )
 
+    def test_slide_duration_is_visible_but_quick(self) -> None:
+        self.assertGreaterEqual(HOME_SLIDE_DURATION, 0.2)
+        self.assertLessEqual(HOME_SLIDE_DURATION, 0.3)
+
     async def test_enter_hides_hero_echoes_top_and_slides_40_and_56(self) -> None:
         for cols in (40, 56):
             with self.subTest(cols=cols):
@@ -71,8 +76,20 @@ class TestHomeTransition(unittest.IsolatedAsyncioTestCase):
                         input_bar = screen.query_one("#input-bar")
                         hints = screen.query_one("#key-hints")
                         output = screen.query_one("#output")
+                        command_input = screen.query_one(
+                            "#command-input", Input
+                        )
                         home_input_y = input_bar.region.y
                         home_hints_y = hints.region.y
+                        home_input_x = input_bar.region.x
+                        home_input_width = input_bar.region.width
+                        home_hints_x = hints.region.x
+                        home_hints_width = hints.region.width
+                        home_text_x = command_input.region.x
+                        home_text_width = command_input.region.width
+                        self.assertEqual(home_input_x, 1)
+                        self.assertEqual(home_input_width, cols - 2)
+                        self.assertEqual(home_text_x, home_input_x + 2)
 
                         self._submit_now(app, "battery")
 
@@ -85,9 +102,20 @@ class TestHomeTransition(unittest.IsolatedAsyncioTestCase):
                         )
                         self.assertTrue(output.display)
 
-                        # The slide starts at the home position, not at the bottom.
+                        # The slide starts at the home position, not at the
+                        # bottom, and the box keeps its width and side inset.
                         self.assertEqual(input_bar.region.y, home_input_y)
                         self.assertEqual(hints.region.y, home_hints_y)
+                        self.assertEqual(input_bar.region.x, home_input_x)
+                        self.assertEqual(
+                            input_bar.region.width, home_input_width
+                        )
+                        self.assertEqual(hints.region.x, home_hints_x)
+                        self.assertEqual(hints.region.width, home_hints_width)
+                        self.assertEqual(command_input.region.x, home_text_x)
+                        self.assertEqual(
+                            command_input.region.width, home_text_width
+                        )
                         self.assertTrue(
                             app.animator.is_being_animated(input_bar, "offset")
                         )
@@ -97,7 +125,9 @@ class TestHomeTransition(unittest.IsolatedAsyncioTestCase):
 
                         final_input_y = 20 - 5
                         await pilot.pause(0.05)
-                        await platform.battery_started.wait()
+                        await asyncio.wait_for(
+                            platform.battery_started.wait(), timeout=2
+                        )
                         self.assertEqual(output.lines[0].text, "> battery")
                         self.assertEqual(output.region.y, 0)
                         strips = screen._compositor.render_strips(screen.size)
@@ -105,16 +135,62 @@ class TestHomeTransition(unittest.IsolatedAsyncioTestCase):
                         self.assertNotIn(
                             "JARVIS", "\n".join(s.text for s in strips)
                         )
-                        self.assertGreaterEqual(
+                        # Strictly between the start and end rows.
+                        self.assertGreater(
                             input_bar.region.y, home_input_y
                         )
                         self.assertLess(input_bar.region.y, final_input_y)
+                        self.assertEqual(input_bar.region.x, home_input_x)
+                        self.assertEqual(
+                            input_bar.region.width, home_input_width
+                        )
 
-                        await pilot.wait_for_animation()
+                        # Sample until the slide ends so it must visit several
+                        # distinct intermediate rows without moving sideways.
+                        seen_rows = {home_input_y, input_bar.region.y}
+                        deadline = (
+                            asyncio.get_running_loop().time() + 4.0
+                        )
+                        while app.animator.is_being_animated(
+                            input_bar, "offset"
+                        ) or app.animator.is_being_animated(hints, "offset"):
+                            if asyncio.get_running_loop().time() >= deadline:
+                                self.fail("Timed out waiting for slide")
+                            await pilot.pause(0.05)
+                            seen_rows.add(input_bar.region.y)
+                            self.assertGreaterEqual(
+                                input_bar.region.y, home_input_y
+                            )
+                            self.assertLessEqual(
+                                input_bar.region.y, final_input_y
+                            )
+                            self.assertEqual(
+                                input_bar.region.x, home_input_x
+                            )
+                            self.assertEqual(
+                                input_bar.region.width, home_input_width
+                            )
+                            self.assertEqual(
+                                command_input.region.x, home_text_x
+                            )
+                        intermediate_rows = {
+                            y
+                            for y in seen_rows
+                            if home_input_y < y < final_input_y
+                        }
+                        self.assertGreaterEqual(len(intermediate_rows), 3)
+
+                        await pilot.pause()
                         self.assertEqual(input_bar.region.y, final_input_y)
                         self.assertEqual(hints.region.y, 19)
                         self.assertEqual(input_bar.offset, (0, 0))
                         self.assertEqual(hints.offset, (0, 0))
+                        self.assertEqual(input_bar.region.x, home_input_x)
+                        self.assertEqual(
+                            input_bar.region.width, home_input_width
+                        )
+                        self.assertEqual(hints.region.x, home_hints_x)
+                        self.assertEqual(hints.region.width, home_hints_width)
 
                         platform.battery_release.set()
                         await pilot.pause()
@@ -287,19 +363,24 @@ class TestHomeTransition(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertEqual(input_bar.region.y, 15)
                     self.assertEqual(hints.region.y, 19)
-                    self.assertEqual(input_bar.region.x, 0)
-                    self.assertEqual(input_bar.region.width, cols)
+                    self.assertEqual(input_bar.region.x, 1)
+                    self.assertEqual(input_bar.region.width, cols - 2)
+                    self.assertEqual(hints.region.x, 1)
+                    self.assertEqual(hints.region.width, cols - 2)
 
                     new_cols = 56 if cols == 40 else 40
                     await pilot.resize_terminal(new_cols, 20)
                     await pilot.pause()
 
                     self.assertEqual(output.region.y, 0)
-                    self.assertEqual(output.region.width, new_cols)
+                    self.assertEqual(output.region.x, 1)
+                    self.assertEqual(output.region.width, new_cols - 2)
                     self.assertEqual(input_bar.region.y, 15)
-                    self.assertEqual(input_bar.region.width, new_cols)
+                    self.assertEqual(input_bar.region.x, 1)
+                    self.assertEqual(input_bar.region.width, new_cols - 2)
                     self.assertEqual(hints.region.y, 19)
-                    self.assertEqual(hints.region.width, new_cols)
+                    self.assertEqual(hints.region.x, 1)
+                    self.assertEqual(hints.region.width, new_cols - 2)
                     self._assert_no_vertical_overlap(
                         [output, input_bar, hints]
                     )

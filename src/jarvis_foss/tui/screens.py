@@ -115,7 +115,7 @@ class MainScreen(Screen):
     ]
 
     def __init__(self, router: CommandRouter, platform: Platform) -> None:
-        super().__init__(classes="home")
+        super().__init__(classes="home jarvis-main")
         self._router = router
         self._platform = platform
         self._is_home = True
@@ -229,8 +229,8 @@ class MainScreen(Screen):
         final_input_y = final_hints_y - gap - home_input.height
 
         start_offsets = (
-            (input_bar, Offset(home_input.x, home_input.y - final_input_y)),
-            (hints, Offset(home_hints.x, home_hints.y - final_hints_y)),
+            (input_bar, Offset(0, home_input.y - final_input_y)),
+            (hints, Offset(0, home_hints.y - final_hints_y)),
         )
         for widget, start_offset in start_offsets:
             widget.offset = start_offset
@@ -238,6 +238,7 @@ class MainScreen(Screen):
                 "offset",
                 Offset(0, 0),
                 duration=HOME_SLIDE_DURATION,
+                easing="linear",
                 on_complete=(
                     (lambda token=token: self._on_slide_complete(token))
                     if widget is input_bar

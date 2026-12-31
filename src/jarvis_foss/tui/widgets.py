@@ -276,6 +276,7 @@ class ActivitySpinner(Static):
         super().__init__("", **kwargs)
         self._state = SpinnerState()
         self._running_count = 0
+        self._pending_start = False
         self._ready = True
         self._animating = False
         self._animation_timer: Timer | None = None
@@ -347,14 +348,22 @@ class ActivitySpinner(Static):
             self._preview_requested = False
             if not self._animating:
                 self._start()
-        elif self._running_count > 0 and not self._animating:
+        elif (
+            not self._animating
+            and (self._running_count > 0 or self._pending_start)
+        ):
             self._start()
 
     def add_command(self) -> None:
         """Mark another backend command as active."""
         self._running_count += 1
-        if self._ready and not self._animating:
-            self._start()
+        if not self._animating:
+            if self._ready:
+                self._start()
+            else:
+                # Remember fast commands that finish before the slide does,
+                # so they still get one full spinner cycle afterwards.
+                self._pending_start = True
 
     def remove_command(self) -> None:
         """Mark one backend command as finished."""
@@ -364,6 +373,7 @@ class ActivitySpinner(Static):
     def reset(self) -> None:
         """Hide at once, stop the timer, and forget running commands."""
         self._running_count = 0
+        self._pending_start = False
         self._ready = True
         self._preview_requested = False
         self._stop_and_hide()
@@ -398,6 +408,7 @@ class ActivitySpinner(Static):
 
     def _start(self) -> None:
         width = self._render_width()
+        self._pending_start = False
         self._state = start_spinner_state(width)
         self._animating = True
         self.display = True
@@ -413,6 +424,7 @@ class ActivitySpinner(Static):
             self._animation_timer.stop()
             self._animation_timer = None
         self._animating = False
+        self._pending_start = False
         self._state = SpinnerState()
         self.display = False
 

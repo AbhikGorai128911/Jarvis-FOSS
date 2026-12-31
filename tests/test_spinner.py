@@ -10,6 +10,7 @@ from textual.widgets import Input
 
 from jarvis_foss.core.models import BatteryInfo
 from jarvis_foss.tui.app import JarvisApp
+from jarvis_foss.tui.theme import PALETTE
 from jarvis_foss.tui.widgets import (
     ActivitySpinner,
     SPINNER_CYCLE_FRAMES,
@@ -53,7 +54,9 @@ class TestSpinnerFrameLogic(unittest.TestCase):
         self.assertEqual(text.plain, "■■■■■■    ")
         self.assertEqual(len(text.plain), 10)
         self.assertNotIn("·", text.plain)
-        self.assertEqual(text.spans[-1].style.lower(), "#22d3ee")
+        self.assertEqual(
+            text.spans[-1].style.lower(), PALETTE["cyan"].lower()
+        )
         self.assertEqual(len({span.style for span in text.spans}), 6)
 
     def test_entry_emerges_one_cell_at_a_time(self) -> None:
@@ -294,6 +297,20 @@ class TestSpinnerFrameLogic(unittest.TestCase):
         self.assertEqual(resumed.phase, "enter")
         self.assertEqual(resumed.head, 3)
         self.assertEqual(resumed.completed_cycles, 2)
+        # The bright head stays in the same column, so re-entry does not
+        # jump back to the left edge.
+        exiting_head = [
+            column
+            for column, opacity in spinner_frame(exiting, width)
+            if opacity == 1.0
+        ]
+        resumed_head = [
+            column
+            for column, opacity in spinner_frame(resumed, width)
+            if opacity == 1.0
+        ]
+        self.assertEqual(exiting_head, [3])
+        self.assertEqual(resumed_head, exiting_head)
 
 
 class SlowPlatform(FakePlatform):
@@ -345,16 +362,21 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.01)
 
     def _fast_spinner(self):
+        return self._timed_spinner(6, 0.03)
+
+    def _timed_spinner(self, frames: int, seconds: float):
         return (
             patch(
                 "jarvis_foss.tui.widgets.spinner_cycle_frames_for_level",
-                return_value=6,
+                return_value=frames,
             ),
             patch(
                 "jarvis_foss.tui.widgets.spinner_cycle_seconds",
-                return_value=0.03,
+                return_value=seconds,
             ),
-            patch.object(ActivitySpinner, "STEP_INTERVAL", 0.005),
+            patch.object(
+                ActivitySpinner, "STEP_INTERVAL", seconds / max(1, frames)
+            ),
         )
 
     async def test_layout_look_reply_then_hide_40_and_56(self) -> None:
@@ -383,6 +405,10 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                         self.assertFalse(spinner.display)
                         self.assertFalse(spinner.is_animating)
                         self.assertEqual(spinner.running_count, 0)
+                        home_bar_region = input_bar.region
+                        home_input_region = input_widget.region
+                        self.assertEqual(home_bar_region.x, 1)
+                        self.assertEqual(home_bar_region.width, cols - 2)
 
                         await self._submit_now("battery")
                         await asyncio.wait_for(
@@ -399,23 +425,50 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                         )
                         self.assertEqual(spinner.running_count, 1)
                         self.assertEqual(input_bar.region.height, 3)
+                        self.assertEqual(input_bar.region.x, home_bar_region.x)
+                        self.assertEqual(
+                            input_bar.region.width, home_bar_region.width
+                        )
                         self.assertEqual(input_widget.region.height, 1)
                         self.assertEqual(
                             input_widget.region.y, input_bar.region.y + 1
+                        )
+                        # The input text did not move sideways when the
+                        # spinner track was widened against the left bar.
+                        self.assertEqual(
+                            input_widget.region.x, home_input_region.x
+                        )
+                        self.assertEqual(
+                            input_widget.region.width, home_input_region.width
                         )
                         self.assertEqual(spinner.region.height, 1)
                         self.assertEqual(
                             spinner.region.y, input_bar.region.y + 2
                         )
-                        self.assertLessEqual(
+                        self.assertEqual(
                             spinner.region.bottom, input_bar.region.bottom
                         )
+                        # The track is flush against the green left bar and
+                        # runs all the way to the right edge of the box.
                         self.assertEqual(
                             spinner.region.x, input_bar.content_region.x
                         )
                         self.assertEqual(
+                            spinner.region.x, input_bar.region.x + 1
+                        )
+                        self.assertEqual(
+                            spinner.region.x, input_widget.region.x - 1
+                        )
+                        self.assertEqual(
+                            spinner.region.x + spinner.region.width,
+                            input_bar.region.x + input_bar.region.width,
+                        )
+                        self.assertEqual(
                             spinner.region.width,
                             input_bar.content_region.width,
+                        )
+                        self.assertEqual(
+                            spinner.region.width, input_bar.region.width - 1
                         )
                         self.assertLessEqual(spinner.region.width, cols)
 
@@ -460,10 +513,20 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(spinner.display)
                 self.assertEqual(spinner.running_count, 0)
 
-                # At the bottom the spinner starts straight away.
+                # At the bottom the spinner starts straight away, with no
+                # repeated slide.
+                input_bar = screen.query_one("#input-bar")
+                self.assertFalse(screen._slide_in_progress)
+                self.assertFalse(
+                    self.app.animator.is_being_animated(input_bar, "offset")
+                )
                 await self._submit_now("battery")
                 await asyncio.wait_for(
                     self.platform.started[0].wait(), timeout=1
+                )
+                self.assertFalse(screen._slide_in_progress)
+                self.assertFalse(
+                    self.app.animator.is_being_animated(input_bar, "offset")
                 )
                 await self._wait_until(lambda: spinner.display)
                 await self._wait_until(
@@ -514,6 +577,191 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(spinner.display)
                 self.assertFalse(spinner.is_animating)
 
+    async def test_fast_command_during_slide_gets_full_cycle(self) -> None:
+        for cols in (40, 56):
+            with self.subTest(cols=cols):
+                platform = SlowPlatform(
+                    battery=BatteryInfo(
+                        percentage=85, status="CHARGING"
+                    )
+                )
+                app = JarvisApp(platform=platform)
+                cycle_patch, seconds_patch, interval_patch = (
+                    self._timed_spinner(10, 0.1)
+                )
+                with cycle_patch, seconds_patch, interval_patch, patch(
+                    "jarvis_foss.tui.screens.HOME_SLIDE_DURATION", 0.5
+                ):
+                    async with app.run_test(size=(cols, 20)) as pilot:
+                        await pilot.pause(0.01)
+                        self.app = app
+                        self.platform = platform
+                        screen = app.screen
+                        spinner = screen.query_one(
+                            "#activity-spinner", ActivitySpinner
+                        )
+                        output = screen.query_one("#output")
+
+                        await self._submit_now("battery")
+                        await asyncio.wait_for(
+                            platform.started[0].wait(), timeout=1
+                        )
+                        platform.release[0].set()
+                        # The reply is printed immediately, during the slide.
+                        await self._wait_until(
+                            lambda: "Battery: 85%"
+                            in "\n".join(line.text for line in output.lines),
+                            timeout=1,
+                        )
+                        self.assertTrue(screen._slide_in_progress)
+                        self.assertFalse(spinner.display)
+                        self.assertEqual(spinner.running_count, 0)
+
+                        # After the slide the spinner still plays enter, one
+                        # full cycle, and exit for the finished command.
+                        await self._wait_until(
+                            lambda: not screen._slide_in_progress, timeout=2
+                        )
+                        await self._wait_until(
+                            lambda: spinner.display and spinner.is_animating,
+                            timeout=1,
+                        )
+                        self.assertEqual(spinner.running_count, 0)
+                        await self._wait_until(
+                            lambda: spinner._state.phase == "cycle",
+                            timeout=1,
+                        )
+                        await self._wait_until(
+                            lambda: spinner._state.phase == "exit",
+                            timeout=2,
+                        )
+                        self.assertGreaterEqual(
+                            spinner._state.completed_cycles, 1
+                        )
+                        await self._wait_until(
+                            lambda: not spinner.display, timeout=2
+                        )
+                        self.assertFalse(spinner.is_animating)
+                        self.assertEqual(spinner.running_count, 0)
+                        self.assertIsNone(spinner._animation_timer)
+
+    async def test_new_command_during_exit_reenters_from_same_head(
+        self,
+    ) -> None:
+        platform = SlowPlatform(
+            battery=BatteryInfo(percentage=85, status="CHARGING")
+        )
+        app = JarvisApp(platform=platform)
+        cycle_patch, seconds_patch, interval_patch = self._timed_spinner(
+            6, 0.24
+        )
+        with cycle_patch, seconds_patch, interval_patch:
+            async with app.run_test(size=(40, 20)) as pilot:
+                await pilot.pause(0.01)
+                self.app = app
+                self.platform = platform
+                screen = app.screen
+                spinner = screen.query_one(
+                    "#activity-spinner", ActivitySpinner
+                )
+                input_widget = screen.query_one("#command-input", Input)
+
+                await self._submit_now("/help")
+                await self._wait_until(
+                    lambda: not screen._slide_in_progress, timeout=2
+                )
+
+                input_widget.value = "battery"
+                screen.on_input_submitted(
+                    Input.Submitted(input_widget, "battery")
+                )
+                await self._wait_until(
+                    lambda: len(platform.started) >= 1, timeout=1
+                )
+                await asyncio.wait_for(
+                    platform.started[0].wait(), timeout=1
+                )
+                platform.release[0].set()
+                await self._wait_until(
+                    lambda: spinner._state.phase == "exit"
+                    and 1 <= spinner._state.head <= 4,
+                    timeout=3,
+                )
+                head_before = spinner._state.head
+
+                # A new command arrives while the spinner is leaving.
+                input_widget.value = "battery"
+                screen.on_input_submitted(
+                    Input.Submitted(input_widget, "battery")
+                )
+                self.assertEqual(spinner.running_count, 1)
+                self.assertTrue(spinner.display)
+                self.assertTrue(spinner.is_animating)
+                self.assertEqual(spinner._state.phase, "exit")
+                self.assertEqual(spinner._state.head, head_before)
+                # Next frame re-enters from the current head, not from 0.
+                spinner._tick()
+                self.assertEqual(spinner._state.phase, "enter")
+                self.assertEqual(spinner._state.head, head_before)
+
+                await self._wait_until(
+                    lambda: len(platform.started) >= 2, timeout=1
+                )
+                await asyncio.wait_for(
+                    platform.started[1].wait(), timeout=1
+                )
+                platform.release[1].set()
+                await self._wait_until(
+                    lambda: not spinner.display, timeout=3
+                )
+                self.assertFalse(spinner.is_animating)
+                self.assertEqual(spinner.running_count, 0)
+
+    async def test_clear_during_slide_returns_home_instantly(self) -> None:
+        platform = SlowPlatform(
+            battery=BatteryInfo(percentage=85, status="CHARGING")
+        )
+        app = JarvisApp(platform=platform)
+        with patch("jarvis_foss.tui.screens.HOME_SLIDE_DURATION", 0.5):
+            async with app.run_test(size=(40, 20)) as pilot:
+                await pilot.pause(0.01)
+                self.app = app
+                self.platform = platform
+                screen = app.screen
+                spinner = screen.query_one(
+                    "#activity-spinner", ActivitySpinner
+                )
+                input_bar = screen.query_one("#input-bar")
+                output = screen.query_one("#output")
+
+                await self._submit_now("battery")
+                await asyncio.wait_for(
+                    platform.started[0].wait(), timeout=1
+                )
+                platform.release[0].set()
+                await self._wait_until(
+                    lambda: "Battery: 85%"
+                    in "\n".join(line.text for line in output.lines),
+                    timeout=1,
+                )
+                self.assertTrue(screen._slide_in_progress)
+                self.assertFalse(spinner.display)
+
+                await self._submit_now("/clear")
+                self.assertTrue(screen.has_class("home"))
+                self.assertFalse(screen._slide_in_progress)
+                self.assertFalse(
+                    app.animator.is_being_animated(input_bar, "offset")
+                )
+                self.assertFalse(spinner.display)
+                self.assertFalse(spinner.is_animating)
+                self.assertEqual(spinner.running_count, 0)
+                self.assertIsNone(spinner._animation_timer)
+                self.assertEqual(input_bar.offset, (0, 0))
+                await asyncio.sleep(0.05)
+                self.assertFalse(spinner.display)
+                self.assertFalse(spinner.is_animating)
+
     async def test_resize_while_animating_40_and_56(self) -> None:
         cycle_patch, seconds_patch, interval_patch = (
             self._fast_spinner()
@@ -541,7 +789,8 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                 for cols in (56, 40):
                     await pilot.resize_terminal(cols, 20)
                     await pilot.pause(0.01)
-                    self.assertEqual(input_bar.region.width, cols)
+                    self.assertEqual(input_bar.region.x, 1)
+                    self.assertEqual(input_bar.region.width, cols - 2)
                     self.assertEqual(
                         spinner.region.width,
                         input_bar.content_region.width,
@@ -550,7 +799,17 @@ class TestActivitySpinnerHeadless(unittest.IsolatedAsyncioTestCase):
                         spinner.region.x, input_bar.content_region.x
                     )
                     self.assertEqual(
+                        spinner.region.x, input_bar.region.x + 1
+                    )
+                    self.assertEqual(
+                        spinner.region.x + spinner.region.width,
+                        input_bar.region.x + input_bar.region.width,
+                    )
+                    self.assertEqual(
                         spinner.region.y, input_bar.region.y + 2
+                    )
+                    self.assertEqual(
+                        spinner.region.bottom, input_bar.region.bottom
                     )
                     self.assertTrue(spinner.display)
                     self.assertTrue(spinner.is_animating)

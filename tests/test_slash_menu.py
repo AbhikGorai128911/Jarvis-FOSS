@@ -230,10 +230,10 @@ class TestSlashMenuData(unittest.TestCase):
         self.assertEqual(APP_GROUP_TITLE, "App")
         self.assertEqual(
             [entry.label for entry in APP_ENTRIES],
-            ["/help", "/clear", "/debug", "/customize", "/exit"],
+            ["/help", "/clear", "/debug", "/customize", "/bash", "/exit"],
         )
         # No Phone data remains.
-        self.assertEqual(len(APP_ENTRIES), 5)
+        self.assertEqual(len(APP_ENTRIES), 6)
 
     def test_row_texts_fit_40_columns(self) -> None:
         from jarvis_foss.tui.slash_menu import render_row, SlashMenuController
@@ -379,7 +379,7 @@ class TestSlashMenuHeadless(TempConfigMixin, unittest.TestCase):
             await pilot.pause()
             self.assertEqual(controller.highlighted_row.label, "/help")
             # Moving down past all rows wraps around (no headers to skip).
-            for _ in range(5):
+            for _ in range(len(APP_ENTRIES)):
                 await pilot.press("down")
             await pilot.pause()
             self.assertEqual(controller.highlighted_row.label, "/help")
