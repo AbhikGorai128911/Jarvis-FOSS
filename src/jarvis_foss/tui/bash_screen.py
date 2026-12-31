@@ -7,12 +7,17 @@ import os
 from time import monotonic
 
 from textual import events
+from textual.app import SuspendNotSupported
 from textual.binding import Binding
 from textual.containers import Container, Horizontal
 from textual.screen import Screen
 from textual.widgets import Input, Label, Static
 
-from jarvis_foss.platforms.shell import ShellSession
+from jarvis_foss.platforms.shell import (
+    ShellSession,
+    Terminal,
+    run_passthrough,
+)
 from jarvis_foss.tui.widgets import ActivitySpinner, OutputLog
 
 PROMPT = "bash-shell ❯❯❯ "
@@ -24,6 +29,8 @@ READ_LIMIT = 32768
 #: Most lines drawn per tick; older ones are skipped so the UI never freezes.
 LINES_PER_TICK = 200
 FORCE_KILL_WINDOW = 1.0
+#: Raw command output kept for replay when a program takes over the terminal.
+MAX_RAW_OUTPUT = 65536
 
 
 class BashInput(Input):
@@ -60,10 +67,14 @@ class BashScreen(Screen):
         padding: 0 1;
         margin-bottom: 1;
     }
+    BashScreen #input-bar {
+        padding: 0;
+    }
     BashScreen #bash-row {
         height: 1;
         width: 100%;
         margin-top: 1;
+        padding: 0 1;
     }
     BashScreen #bash-prompt {
         width: auto;
@@ -99,6 +110,8 @@ class BashScreen(Screen):
         self._last_interrupt = 0.0
         self._cwd = os.getcwd()
         self._left = False
+        self._raw_output = bytearray()
+        self._in_passthrough = False
 
     def compose(self):
         yield Static("", id="bash-cwd", markup=False)
@@ -120,7 +133,10 @@ class BashScreen(Screen):
         self._show_cwd()
         self.query_one(BashInput).focus()
         try:
-            self._shell = ShellSession(columns=max(20, self.app.size.width - 2))
+            self._shell = ShellSession(
+                columns=max(20, self.app.size.width - 2),
+                rows=max(5, self.app.size.height - 8),
+            )
         except OSError as error:
             self._write(f"Could not start bash: {error}", "error")
             return
@@ -132,9 +148,13 @@ class BashScreen(Screen):
 
     def on_resize(self, event: events.Resize) -> None:
         self._show_cwd()
+        self._resize_pty_to_ui()
+
+    def _resize_pty_to_ui(self) -> None:
         if self._shell is not None:
             self._shell.resize(
-                max(20, event.size.width - 2), max(5, event.size.height - 8)
+                max(20, self.app.size.width - 2),
+                max(5, self.app.size.height - 8),
             )
 
     # -- reading ---------------------------------------------------------
@@ -163,6 +183,10 @@ class BashScreen(Screen):
             self._stop_reading()
             self._eof = True
             return
+        if self._busy and not self._in_passthrough:
+            room = MAX_RAW_OUTPUT - len(self._raw_output)
+            if room > 0:
+                self._raw_output.extend(data[:room])
         self._pending += data
         if len(self._pending) >= READ_LIMIT:
             self._stop_reading()
@@ -175,27 +199,54 @@ class BashScreen(Screen):
         self._pending.clear()
         self._start_reading()
 
+        queue: list[tuple[bytes, bool]] = (
+            [(data, True)] if data else []
+        )
         lines: list[str] = []
-        for kind, text in shell.parser.feed(data):
-            if kind == "line":
-                lines.append(text)
+        had_data = bool(data)
+        while queue:
+            chunk, allow_queries = queue.pop(0)
+            if not chunk:
                 continue
-            self._write_lines(lines)
-            lines = []
-            if kind == "prompt":
-                self._on_prompt(text)
-            else:
-                self._more = True
-                self._finish_busy()
-
-        if data:
+            events = shell.parser.feed(chunk, queries=allow_queries)
+            for kind, text in events:
+                if kind == "line":
+                    lines.append(text)
+                    continue
+                if kind in ("query", "alt_enter"):
+                    self._write_lines(lines)
+                    lines = []
+                    captured = bytearray() if kind == "query" else None
+                    leftover = b""
+                    if self._busy and not self._in_passthrough:
+                        leftover = self._enter_passthrough(
+                            capture=captured,
+                            query=text if kind == "query" else None,
+                        )
+                    shell.parser.resume()
+                    if captured:
+                        queue.insert(0, (bytes(captured), False))
+                        had_data = True
+                    if leftover:
+                        queue.insert(0, (leftover, True))
+                        had_data = True
+                    break
+                self._write_lines(lines)
+                lines = []
+                if kind == "prompt":
+                    self._raw_output.clear()
+                    self._on_prompt(text)
+                else:
+                    self._more = True
+                    self._finish_busy()
+        if had_data:
             self._idle_ticks = 0
         else:
             self._idle_ticks += 1
             if self._idle_ticks >= IDLE_TICKS_BEFORE_PARTIAL:
                 partial = shell.parser.flush_partial()
                 if partial:
-                    lines.append(partial)
+                    self._write(partial, ansi=True)
         self._write_lines(lines)
         self.query_one(BashInput).password = self._busy and shell.hides_input()
 
@@ -206,11 +257,61 @@ class BashScreen(Screen):
                 self._write("bash did not start. Press Ctrl+D.", "error")
                 self._close_shell()
 
+    def _make_terminal(self) -> Terminal:
+        return Terminal()
+
+    def _enter_passthrough(
+        self,
+        capture: bytearray | None = None,
+        query: str | None = None,
+    ) -> bytes:
+        shell = self._shell
+        if shell is None:
+            return b""
+        initial = bytes(self._raw_output)
+        self._raw_output.clear()
+        capture_skip = 0
+        if capture is not None and query:
+            query_bytes = query.encode("utf-8")
+            position = initial.find(query_bytes)
+            if position >= 0:
+                capture_skip = position + len(query_bytes)
+        self._stop_reading()
+        self._in_passthrough = True
+        leftover = b""
+        try:
+            try:
+                with self.app.suspend():
+                    try:
+                        leftover = run_passthrough(
+                            shell,
+                            self._make_terminal(),
+                            shell.marker_prefix,
+                            initial,
+                            capture=capture,
+                            capture_skip=capture_skip,
+                        )
+                    except Exception:
+                        leftover = b""
+            except SuspendNotSupported:
+                leftover = b""
+        finally:
+            self._in_passthrough = False
+            self._resize_pty_to_ui()
+            self._start_reading()
+            try:
+                self.query_one(BashInput).focus()
+            except Exception:
+                pass
+        return leftover
+
     # -- output ----------------------------------------------------------
 
-    def _write(self, text: str, style: str | None = None) -> None:
+    def _write(
+        self, text: str, style: str | None = None, ansi: bool = False
+    ) -> None:
         output = self.query_one(OutputLog)
-        output.write_line(text, style=style)
+        output.write_line(text, style=style, ansi=ansi)
         output.scroll_end(animate=False)
 
     def _write_lines(self, lines: list[str]) -> None:
@@ -219,8 +320,10 @@ class BashScreen(Screen):
         skipped = len(lines) - LINES_PER_TICK
         if skipped > 0:
             lines = lines[-LINES_PER_TICK:]
-            lines.insert(0, f"... {skipped} lines skipped ...")
-        self._write("\n".join(lines))
+            output = self.query_one(OutputLog)
+            output.write_line(f"... {skipped} lines skipped ...", ansi=False)
+            output.scroll_end(animate=False)
+        self._write("\n".join(lines), ansi=True)
 
     def _show_cwd(self) -> None:
         home = os.path.expanduser("~")
@@ -241,6 +344,7 @@ class BashScreen(Screen):
         self._cwd = cwd
         self._show_cwd()
         self._more = False
+        self.query_one(OutputLog).reset_ansi()
         if self._busy:
             self._write("")
         self._finish_busy()
@@ -264,10 +368,13 @@ class BashScreen(Screen):
                 self._history.append(line)
         self._history_at = len(self._history)
         if line.strip() == "clear" and not self._more:
-            self.query_one(OutputLog).clear()
+            output = self.query_one(OutputLog)
+            output.clear()
+            output.reset_ansi()
             return
         if line.strip() or self._more:
             self._write(f"> {line}")
+        self._raw_output.clear()
         self._busy = True
         self.query_one(ActivitySpinner).add_command()
         shell.send_line(line)

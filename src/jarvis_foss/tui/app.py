@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 from jarvis_foss.core.router import CommandRouter
 from jarvis_foss.platforms.base import Platform
+from jarvis_foss.platforms.shell import BASH_ENV_VAR
 from jarvis_foss.platforms.termux import TermuxPlatform
 from jarvis_foss.tui.screens import MainScreen
 from jarvis_foss.tui.theme import JARVIS_TCSS, JARVIS_THEME
@@ -41,8 +43,16 @@ class JarvisApp(App[None]):
                 pass
 
 
+ALREADY_RUNNING_MESSAGE = (
+    "Jarvis-FOSS is already running. Type exit to go back."
+)
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for the `jarvis` console script."""
+    if os.environ.get(BASH_ENV_VAR):
+        print(ALREADY_RUNNING_MESSAGE)
+        return 0
     app = JarvisApp()
     app.run()
     return 0

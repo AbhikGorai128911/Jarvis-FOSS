@@ -198,7 +198,8 @@ Screen.jarvis-main #output {
     align: left top;
 }
 
-Screen.jarvis-main #input-bar {
+Screen.jarvis-main #input-bar,
+BashScreen #input-bar {
     padding: 0;
 }
 

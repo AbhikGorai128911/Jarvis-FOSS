@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from rich.color import Color
+from rich.style import Style
 from rich.text import Text
 
 from textual.timer import Timer
 from textual.widgets import Label, RichLog, Static
 
+from jarvis_foss.platforms.ansi import SgrState, sgr_runs
 from jarvis_foss.tui.settings import (
     DEFAULT_SPINNER_SPEED,
     MAX_SPINNER_SPEED,
@@ -452,20 +455,93 @@ class ActivitySpinner(Static):
         self._stop_and_hide()
 
 
+def _rich_color(spec: int | tuple[int, int, int]) -> Color:
+    if isinstance(spec, tuple):
+        return Color.from_rgb(*spec)
+    return Color.from_ansi(spec)
+
+
+def _sgr_style(state: SgrState) -> Style | None:
+    if state.is_default():
+        return None
+    kwargs: dict[str, object] = {}
+    if state.fg is not None:
+        kwargs["color"] = _rich_color(state.fg)
+    if state.bg is not None:
+        kwargs["bgcolor"] = _rich_color(state.bg)
+    if state.bold:
+        kwargs["bold"] = True
+    if state.dim:
+        kwargs["dim"] = True
+    if state.italic:
+        kwargs["italic"] = True
+    if state.underline:
+        kwargs["underline"] = True
+    if state.blink:
+        kwargs["blink"] = True
+    if state.reverse:
+        kwargs["reverse"] = True
+    if state.conceal:
+        kwargs["conceal"] = True
+    if state.strike:
+        kwargs["strike"] = True
+    return Style(**kwargs)
+
+
+def sgr_to_rich_text(
+    text: str,
+    state: SgrState | None = None,
+    base_style: str | None = None,
+) -> tuple[Text, SgrState]:
+    """Render SGR escape codes as Rich text spans (never Rich markup)."""
+    runs, final_state = sgr_runs(text, state)
+    base: Style | None = None
+    base_checked = False
+    rich_text = Text()
+    for chunk, sgr_state in runs:
+        span_style = _sgr_style(sgr_state)
+        if base_style is not None:
+            if span_style is None:
+                span_style = base_style  # type: ignore[assignment]
+            else:
+                if not base_checked:
+                    base_checked = True
+                    try:
+                        base = Style.parse(base_style)
+                    except Exception:
+                        base = None
+                if base is not None:
+                    span_style = base + span_style
+        rich_text.append(chunk, style=span_style)
+    return rich_text, final_state
+
+
 class OutputLog(RichLog):
     """Scrollable command output log.
 
-    Uses Rich Text, wraps long lines to fit narrow screens, and never
-    interprets user input as markup.
+    Uses Rich Text, wraps long lines to fit narrow screens, renders ANSI SGR
+    colours/styles, and never interprets user input as Textual/Rich markup.
     """
 
     def __init__(self, *args, wrap: bool = True, **kwargs) -> None:
         super().__init__(*args, wrap=wrap, min_width=1, **kwargs)
+        self._sgr_state = SgrState()
 
-    def write_line(self, text: str, style: str | None = None) -> None:
-        rich_text = Text(text)
-        if style is not None:
-            rich_text.stylize(style)
+    def reset_ansi(self) -> None:
+        """Forget any SGR style left active by a previous command."""
+        self._sgr_state = SgrState()
+
+    def write_line(
+        self, text: str, style: str | None = None, ansi: bool = True
+    ) -> None:
+        if ansi:
+            rich_text, self._sgr_state = sgr_to_rich_text(
+                text, self._sgr_state, style
+            )
+        else:
+            rich_text = Text(text)
+            if style is not None:
+                rich_text.stylize(style)
         self.write(rich_text)
 
 
@@ -500,4 +576,5 @@ __all__ = [
     "spinner_frame",
     "spinner_left_head",
     "start_spinner_state",
+    "sgr_to_rich_text",
 ]
