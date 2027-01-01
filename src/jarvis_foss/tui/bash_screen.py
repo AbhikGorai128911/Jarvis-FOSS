@@ -6,6 +6,7 @@ import asyncio
 import os
 from time import monotonic
 
+from textual.css.query import NoMatches
 from textual import events
 from textual.app import SuspendNotSupported
 from textual.binding import Binding
@@ -131,7 +132,10 @@ class BashScreen(Screen):
 
     def on_mount(self) -> None:
         self._show_cwd()
-        self.query_one(BashInput).focus()
+        try:
+            self.query_one(BashInput).focus()
+        except NoMatches:
+            return
         try:
             self._shell = ShellSession(
                 columns=max(20, self.app.size.width - 2),

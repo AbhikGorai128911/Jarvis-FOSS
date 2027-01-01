@@ -20,6 +20,7 @@ PALETTE = {
     "warn": "#ffab6b",
     "error": "#ff6b6b",
     "ok": "#2DD4BF",
+    "orb": "#38BDF8",
 }
 
 #: Exact 3-row block-letter logo (45 columns wide).
@@ -76,6 +77,22 @@ Screen.home {
     padding: 0 1 2 1;
 }
 
+#status-bar {
+    display: block;
+    height: 1;
+    width: 100%;
+    background: #161b22;
+    color: #e8eaee;
+    border: none;
+    border-left: thick #2DD4BF;
+    padding: 0 1;
+    margin: 0;
+}
+
+Screen.home #status-bar {
+    display: none;
+}
+
 #home-hero {
     display: none;
     height: auto;
@@ -86,6 +103,41 @@ Screen.home {
 
 Screen.home #home-hero {
     display: block;
+}
+
+Screen.jarvis-main.leaving-home #home-hero {
+    display: block;
+    position: absolute;
+    width: 100%;
+    layer: base;
+}
+
+#orb {
+    display: none;
+    position: absolute;
+    overlay: screen;
+    width: 24;
+    height: 12;
+    background: transparent;
+    color: #e8eaee;
+    padding: 0;
+    margin: 0;
+    border: none;
+}
+
+#echo-shield {
+    display: none;
+    position: absolute;
+    overlay: screen;
+    width: 100%;
+    height: 1;
+    background: #0b0d10;
+    color: #e8eaee;
+    padding: 0;
+    margin: 0;
+    border: none;
+    text-wrap: nowrap;
+    overflow: hidden;
 }
 
 Screen.slash-open #home-hero,
@@ -187,6 +239,30 @@ Screen.jarvis-main #output {
     padding: 0;
 }
 
+.orb-preview {
+    display: none;
+    height: 8;
+    width: 100%;
+    background: #0b0d10;
+    color: #e8eaee;
+    padding: 0;
+    margin: 0;
+    border: none;
+}
+
+.orb-duration-slider {
+    display: none;
+    height: auto;
+    width: 100%;
+    background: #0b0d10;
+    color: #e8eaee;
+    padding: 0 1;
+    margin: 0;
+    border: none;
+    text-wrap: nowrap;
+    overflow: hidden;
+}
+
 #input-bar {
     height: 3;
     width: 100%;
@@ -240,6 +316,10 @@ Screen.jarvis-main #command-input {
     content-align: center middle;
     text-align: center;
     margin-top: 1;
+}
+
+Screen.compact #key-hints {
+    margin-top: 0;
 }
 """
 

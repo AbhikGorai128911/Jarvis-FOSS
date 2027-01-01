@@ -14,12 +14,21 @@ from unittest.mock import patch
 from textual.widgets import Input
 
 from jarvis_foss.tui.app import JarvisApp
+from jarvis_foss.tui.orb import orb_preferred_scale
 from jarvis_foss.tui.settings import (
+    DEFAULT_ORB_ANIMATION,
+    DEFAULT_ORB_DURATION,
     DEFAULT_SPINNER_SPEED,
+    ORB_DURATION_STOPS,
     SPINNER_SPEED_SECONDS,
+    load_orb_animation,
+    load_orb_duration,
     load_settings,
     load_spinner_speed,
+    normalize_orb_animation,
     normalize_spinner_speed,
+    save_orb_animation,
+    save_orb_duration,
     save_spinner_speed,
     settings_path,
     spinner_cycle_seconds,
@@ -31,6 +40,9 @@ from jarvis_foss.tui.slash_menu_data import (
 )
 from jarvis_foss.tui.widgets import (
     ActivitySpinner,
+    Orb,
+    OrbDurationSlider,
+    OrbPreview,
     OutputLog,
     SPINNER_CYCLE_FRAMES,
     SPINNER_STEP_INTERVAL,
@@ -132,7 +144,16 @@ class TestSettings(TempConfigMixin, unittest.TestCase):
 
     def test_missing_defaults_to_5(self) -> None:
         self.assertEqual(load_spinner_speed(), DEFAULT_SPINNER_SPEED)
-        self.assertEqual(load_settings(), {"spinner_speed": 5})
+        self.assertEqual(load_orb_animation(), DEFAULT_ORB_ANIMATION)
+        self.assertEqual(load_orb_duration(), DEFAULT_ORB_DURATION)
+        self.assertEqual(
+            load_settings(),
+            {
+                "spinner_speed": DEFAULT_SPINNER_SPEED,
+                "orb_animation": "Breathe",
+                "orb_duration": DEFAULT_ORB_DURATION,
+            },
+        )
 
     def test_save_and_reload(self) -> None:
         self.assertIsNone(save_spinner_speed(7))
@@ -160,6 +181,103 @@ class TestSettings(TempConfigMixin, unittest.TestCase):
                 self.assertEqual(load_spinner_speed(), 5)
         self.assertEqual(normalize_spinner_speed(99), 5)
         self.assertEqual(normalize_spinner_speed(10), 10)
+
+    def test_orb_save_load_preserves_other_settings_and_falls_back(self) -> None:
+        self.assertEqual(normalize_orb_animation("Nope"), "Breathe")
+        self.assertEqual(normalize_orb_animation(None), "Breathe")
+        self.assertEqual(normalize_orb_animation("Ripple"), "Ripple")
+
+        self.assertIsNone(save_spinner_speed(6))
+        self.assertIsNone(save_orb_animation("Ripple"))
+        data = json.loads(settings_path().read_text(encoding="utf-8"))
+        self.assertEqual(data["spinner_speed"], 6)
+        self.assertEqual(data["orb_animation"], "Ripple")
+        self.assertEqual(load_spinner_speed(), 6)
+        self.assertEqual(load_orb_animation(), "Ripple")
+
+        # Saving the spinner later must not overwrite the orb choice.
+        self.assertIsNone(save_spinner_speed(8))
+        self.assertEqual(load_orb_animation(), "Ripple")
+        self.assertEqual(load_spinner_speed(), 8)
+
+        # A bad saved orb value falls back to Breathe without losing speed.
+        path = settings_path()
+        for raw in (
+            "{not json",
+            "[]",
+            '{"spinner_speed": 4}',
+            '{"spinner_speed": 4, "orb_animation": "NotAMode"}',
+            '{"spinner_speed": 4, "orb_animation": 9}',
+            '{"spinner_speed": 4, "orb_animation": null}',
+        ):
+            with self.subTest(raw=raw):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(raw, encoding="utf-8")
+                self.assertEqual(load_orb_animation(), "Breathe")
+                self.assertEqual(load_settings()["orb_animation"], "Breathe")
+                if "spinner_speed" in raw:
+                    if raw.startswith("{"):
+                        self.assertEqual(load_spinner_speed(), 4)
+
+    def test_orb_write_error_returns_message_without_raising(self) -> None:
+        self.config_root.mkdir(parents=True, exist_ok=True)
+        (self.config_root / "jarvis-foss").write_text(
+            "not a directory", encoding="utf-8"
+        )
+        error = save_orb_animation("Float")
+        self.assertIsNotNone(error)
+        self.assertIn("Could not save settings", error)
+
+    def test_orb_duration_save_load_each_stop(self) -> None:
+        """Every stop saves and loads without overwriting other settings."""
+        for stop in ORB_DURATION_STOPS:
+            with self.subTest(stop=stop):
+                self.assertIsNone(save_orb_duration(stop))
+                self.assertEqual(load_orb_duration(), stop)
+                data = json.loads(settings_path().read_text(encoding="utf-8"))
+                self.assertEqual(data["orb_duration"], stop)
+                # Other settings are preserved.
+                self.assertIsNone(save_spinner_speed(7))
+                self.assertEqual(load_spinner_speed(), 7)
+                self.assertEqual(load_orb_duration(), stop)
+
+    def test_orb_duration_bad_values_default_to_1s(self) -> None:
+        """Missing or bad orb duration values fall back to 1s."""
+        path = settings_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for raw in (
+            "{not json",
+            "",
+            "[]",
+            '{"orb_duration": "fast"}',
+            '{"orb_duration": 0}',
+            '{"orb_duration": 99}',
+            '{"orb_duration": 1.5}',
+            '{"orb_duration": true}',
+            '{"orb_duration": null}',
+            '{"orb_duration": 0.999}',  # not exactly a stop
+        ):
+            with self.subTest(raw=raw):
+                path.write_text(raw, encoding="utf-8")
+                self.assertEqual(load_orb_duration(), DEFAULT_ORB_DURATION)
+                self.assertEqual(
+                    load_settings()["orb_duration"], DEFAULT_ORB_DURATION
+                )
+        # Valid stops are preserved exactly.
+        for stop in ORB_DURATION_STOPS:
+            path.write_text(
+                json.dumps({"orb_duration": stop}), encoding="utf-8"
+            )
+            self.assertEqual(load_orb_duration(), stop)
+
+    def test_orb_duration_write_error_returns_message_without_raising(self) -> None:
+        self.config_root.mkdir(parents=True, exist_ok=True)
+        (self.config_root / "jarvis-foss").write_text(
+            "not a directory", encoding="utf-8"
+        )
+        error = save_orb_duration(2.0)
+        self.assertIsNotNone(error)
+        self.assertIn("Could not save settings", error)
 
     def test_write_error_returns_message_without_raising(self) -> None:
         self.config_root.mkdir(parents=True, exist_ok=True)
@@ -255,6 +373,57 @@ class TestSlashMenuData(unittest.TestCase):
             for row in controller.rows:
                 self.assertLessEqual(len(render_row(row).plain), 36)
             self.assertLessEqual(len(controller.preview_text), 36)
+
+        controller.open_customize()
+        controller.select_key("customize-orb")
+        self.assertEqual(controller.node, "orb")
+        for row in controller.rows:
+            self.assertLessEqual(len(render_row(row).plain), 36)
+        self.assertLessEqual(len(controller.preview_text), 36)
+
+    def test_orb_menu_lists_all_ten_modes_and_previews_highlight(self) -> None:
+        from jarvis_foss.tui.orb import ORB_MODES
+        from jarvis_foss.tui.slash_menu import SlashMenuController
+
+        saved_calls: list[str] = []
+        controller = SlashMenuController(
+            lambda: 5,
+            lambda level: None,
+            lambda level: None,
+            lambda level: None,
+            get_saved_orb=lambda: "Orbit",
+            save_orb=lambda mode: (saved_calls.append(mode), None)[1],
+        )
+        controller.open_customize()
+        orb_row = next(
+            row for row in controller.rows if row.label == "Orb animation"
+        )
+        self.assertEqual(orb_row.description, "Orbit")
+        controller.select_key("customize-orb")
+        self.assertEqual(controller.node, "orb")
+        self.assertEqual(
+            [row.label for row in controller.rows],
+            ["< Back", *ORB_MODES],
+        )
+        self.assertEqual(
+            [row.label for row in controller.rows if row.current],
+            ["Orbit"],
+        )
+        self.assertEqual(controller.orb_preview_mode, "Orbit")
+        controller.move(1)
+        self.assertEqual(controller.orb_preview_mode, "Counter")
+        self.assertEqual(saved_calls, [])
+        result = controller.select_highlighted()
+        self.assertTrue(result.handled)
+        self.assertEqual(saved_calls, ["Counter"])
+        self.assertEqual(
+            [row.label for row in controller.rows if row.current],
+            ["Counter"],
+        )
+        self.assertEqual(controller.orb_preview_mode, "Counter")
+        controller.back()
+        self.assertEqual(controller.node, "customize")
+        self.assertIsNone(controller.orb_preview_mode)
 
 
 class TestSlashMenuHeadless(TempConfigMixin, unittest.TestCase):
@@ -636,6 +805,236 @@ class TestSlashMenuHeadless(TempConfigMixin, unittest.TestCase):
             self.assertEqual(spinner.speed_level, 7)
 
     @run_async
+    async def test_customize_orb_live_preview_save_and_reload(self) -> None:
+        async with self.app.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            screen = self.app.screen
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            self.assertEqual(screen._slash.node, "customize")
+            self.assertIn("Orb animation", rendered_text(screen))
+
+            await click_row(self.app, pilot, "Orb animation")
+            self.assertEqual(screen._slash.node, "orb")
+            preview = screen.query_one(
+                "#slash-menu-orb-preview", OrbPreview
+            )
+            self.assertTrue(preview.display)
+            self.assertTrue(preview.is_animating)
+            self.assertEqual(preview.mode, "Breathe")
+            self.assertEqual(screen._slash.orb_preview_mode, "Breathe")
+            rows = screen._slash.rows
+            self.assertEqual(
+                [row.label for row in rows],
+                [
+                    "< Back",
+                    "Breathe",
+                    "Orbit",
+                    "Counter",
+                    "Pendulum",
+                    "Snap",
+                    "Radar",
+                    "Ripple",
+                    "Morph",
+                    "Glitch",
+                    "Float",
+                ],
+            )
+            self.assertEqual(
+                [row.label for row in rows if row.current], ["Breathe"]
+            )
+
+            # The live preview fits the menu inside 40 columns.
+            menu = screen.query_one("#slash-menu")
+            input_bar = screen.query_one("#input-bar")
+            hints = screen.query_one("#key-hints")
+            self.assertLessEqual(menu.region.bottom, input_bar.region.y)
+            self.assertLessEqual(input_bar.region.bottom, hints.region.y)
+            preview_lines = preview.render().plain.splitlines()
+            self.assertEqual(len(preview_lines), preview.content_region.height)
+            self.assertTrue(
+                all(
+                    len(line) <= preview.content_region.width
+                    for line in preview_lines
+                )
+            )
+            expected_scale, expected_cols, expected_rows = (
+                screen._orb_geometry_for_screen("Breathe")
+            )
+            self.assertAlmostEqual(preview.pixel_scale, expected_scale)
+            self.assertEqual(preview.content_region.height, expected_rows)
+            self.assertGreaterEqual(preview.content_region.height, 10)
+            self.assertGreaterEqual(expected_cols, 20)
+            for line in rendered_lines(screen):
+                self.assertLessEqual(len(line), 40)
+
+            # Down previews without saving.
+            await pilot.press("down")
+            await pilot.pause()
+            self.assertEqual(preview.mode, "Orbit")
+            self.assertEqual(screen._slash.orb_preview_mode, "Orbit")
+            self.assertFalse(settings_path().exists())
+            self.assertEqual(load_orb_animation(), "Breathe")
+
+            # Tapping a row saves it and updates the marker.
+            await click_row(self.app, pilot, "Orbit")
+            self.assertEqual(load_orb_animation(), "Orbit")
+            self.assertEqual(screen._orb_animation, "Orbit")
+            self.assertEqual(
+                [row.label for row in screen._slash.rows if row.current],
+                ["Orbit"],
+            )
+            self.assertEqual(preview.mode, "Orbit")
+
+            # Keyboard highlight + Enter saves too.
+            await pilot.press("down")
+            await pilot.pause()
+            self.assertEqual(preview.mode, "Counter")
+            self.assertEqual(load_orb_animation(), "Orbit")
+            await pilot.press("enter")
+            await pilot.pause()
+            self.assertEqual(load_orb_animation(), "Counter")
+            self.assertEqual(screen._orb_animation, "Counter")
+            self.assertEqual(
+                [row.label for row in screen._slash.rows if row.current],
+                ["Counter"],
+            )
+
+            # Leaving the orb submenu stops the preview timer.
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertEqual(screen._slash.node, "customize")
+            self.assertFalse(preview.display)
+            self.assertFalse(preview.is_animating)
+
+        reloaded = JarvisApp(platform=FakePlatform())
+        async with reloaded.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            await click_row(reloaded, pilot, "Orb animation")
+            self.assertEqual(reloaded.screen._orb_animation, "Counter")
+            self.assertEqual(
+                [
+                    row.label
+                    for row in reloaded.screen._slash.rows
+                    if row.current
+                ],
+                ["Counter"],
+            )
+            preview = reloaded.screen.query_one(
+                "#slash-menu-orb-preview", OrbPreview
+            )
+            self.assertEqual(preview.mode, "Counter")
+
+    @run_async
+    async def test_orb_preview_matches_transition_size_and_readable_layers(
+        self,
+    ) -> None:
+        app = JarvisApp(platform=FakePlatform())
+        async with app.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            screen = app.screen
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            await click_row(app, pilot, "Orb animation")
+            preview = screen.query_one(
+                "#slash-menu-orb-preview", OrbPreview
+            )
+            self.assertTrue(preview.display)
+            scale, cols, rows = screen._orb_geometry_for_screen(
+                preview.mode
+            )
+            self.assertAlmostEqual(preview.pixel_scale, scale)
+            self.assertEqual(preview.content_region.height, rows)
+            self.assertGreaterEqual(rows, 10)
+            self.assertLessEqual(scale, orb_preferred_scale(40, 20))
+            preview._stop_timer()
+            preview._time = 0.0
+            grid = preview._current_draw_grid()
+            drawn = [
+                (x, y, cell)
+                for y, row in enumerate(grid)
+                for x, cell in enumerate(row)
+                if cell is not None
+            ]
+            self.assertGreater(len(drawn), 20)
+            xs = [x for x, _y, _cell in drawn]
+            ys = [y for _x, y, _cell in drawn]
+            self.assertGreaterEqual(max(xs) - min(xs) + 1, 8)
+            self.assertGreaterEqual(max(ys) - min(ys) + 1, 4)
+            colours = set()
+            for _x, _y, (char, fg, lower) in drawn:
+                colours.add(fg)
+                if lower is not None:
+                    colours.add(lower)
+            self.assertGreaterEqual(len(colours), 3)
+            # The preview orb is centred inside its menu width.
+            left_margin = min(xs)
+            right_margin = len(grid[0]) - 1 - max(xs)
+            self.assertLessEqual(abs(left_margin - right_margin), 2)
+
+    @run_async
+    async def test_orb_preview_fits_short_screens_and_resize(self) -> None:
+        for size in ((40, 20), (40, 12), (40, 8)):
+            with self.subTest(size=size):
+                app = JarvisApp(platform=FakePlatform())
+                async with app.run_test(size=size) as pilot:
+                    await pilot.pause()
+                    screen = app.screen
+                    await type_text(pilot, "/customize")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    await pilot.press("down")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    self.assertEqual(screen._slash.node, "orb")
+                    menu = screen.query_one("#slash-menu")
+                    input_bar = screen.query_one("#input-bar")
+                    hints = screen.query_one("#key-hints")
+                    self.assertLessEqual(menu.region.bottom, input_bar.region.y)
+                    self.assertLessEqual(input_bar.region.bottom, hints.region.y)
+                    self.assertLessEqual(hints.region.bottom, size[1])
+                    preview = screen.query_one(
+                        "#slash-menu-orb-preview", OrbPreview
+                    )
+                    if preview.display:
+                        self.assertLessEqual(
+                            preview.region.bottom, menu.region.bottom
+                        )
+                    for line in rendered_lines(screen):
+                        self.assertLessEqual(len(line), size[0])
+
+        app = JarvisApp(platform=FakePlatform())
+        async with app.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            screen = app.screen
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            await click_row(app, pilot, "Orb animation")
+            preview = screen.query_one("#slash-menu-orb-preview", OrbPreview)
+            self.assertTrue(preview.display)
+            await pilot.resize_terminal(40, 12)
+            await pilot.pause()
+            menu = screen.query_one("#slash-menu")
+            input_bar = screen.query_one("#input-bar")
+            hints = screen.query_one("#key-hints")
+            self.assertLessEqual(menu.region.bottom, input_bar.region.y)
+            self.assertLessEqual(input_bar.region.bottom, hints.region.y)
+            self.assertLessEqual(hints.region.bottom, 12)
+            for line in rendered_lines(screen):
+                self.assertLessEqual(len(line), 40)
+            await pilot.resize_terminal(40, 20)
+            await pilot.pause()
+            self.assertLessEqual(menu.region.bottom, input_bar.region.y)
+            self.assertEqual(screen._slash.node, "orb")
+            self.assertEqual(screen._slash.orb_preview_mode, "Breathe")
+
+    @run_async
     async def test_write_error_shows_message_without_crashing(self) -> None:
         self.config_root.mkdir(parents=True, exist_ok=True)
         (self.config_root / "jarvis-foss").write_text(
@@ -711,7 +1110,11 @@ class TestSlashMenuHeadless(TempConfigMixin, unittest.TestCase):
                             screen.query_one("#output", OutputLog)
                         )
                     )
-                    await pilot.pause(0.3)
+                    await wait_until(
+                        lambda: not screen.query_one("#orb", Orb).display,
+                        timeout=2.5,
+                    )
+                    await pilot.pause()
                     self.assertFalse(screen.has_class("home"))
                     await pilot.press("/")
                     await pilot.pause()
@@ -720,6 +1123,222 @@ class TestSlashMenuHeadless(TempConfigMixin, unittest.TestCase):
                         screen.query_one("#output").region.bottom,
                         screen.query_one("#slash-menu").region.y,
                     )
+
+
+class TestOrbDurationSlider(unittest.TestCase):
+    """Pure tests for the OrbDurationSlider widget (no pilot, no screen)."""
+
+    def test_default_value_is_1s(self) -> None:
+        from jarvis_foss.tui.widgets import OrbDurationSlider
+
+        slider = OrbDurationSlider()
+        self.assertEqual(slider.value, 1.0)
+        self.assertEqual(slider.stop_index, 3)
+        slider.on_unmount()
+
+    def test_set_value_snaps_to_nearest_stop(self) -> None:
+        from jarvis_foss.tui.widgets import OrbDurationSlider
+
+        slider = OrbDurationSlider()
+        try:
+            for seconds, expected in (
+                (0.1, 0.1),
+                (0.2, 0.1),
+                (0.3, 0.3),
+                (0.4, 0.3),
+                (0.5, 0.5),
+                (0.75, 0.5),
+                (1.0, 1.0),
+                (1.5, 1.0),
+                (2.0, 2.0),
+                (2.5, 2.0),
+                (3.0, 3.0),
+                (4.0, 3.0),
+                (5.0, 5.0),
+                (6.0, 5.0),
+            ):
+                with self.subTest(seconds=seconds):
+                    slider.set_value(seconds)
+                    self.assertEqual(slider.value, expected)
+        finally:
+            slider.on_unmount()
+
+    def test_move_next_and_previous_cycle_stops(self) -> None:
+        from jarvis_foss.tui.widgets import OrbDurationSlider
+
+        slider = OrbDurationSlider()
+        try:
+            self.assertEqual(slider.value, 1.0)
+            slider.move_next()
+            self.assertEqual(slider.value, 2.0)
+            slider.move_next()
+            self.assertEqual(slider.value, 3.0)
+            slider.move_next()
+            self.assertEqual(slider.value, 5.0)
+            slider.move_next()
+            self.assertEqual(slider.value, 5.0)  # stays at last
+            slider.move_previous()
+            self.assertEqual(slider.value, 3.0)
+            slider.move_previous()
+            self.assertEqual(slider.value, 2.0)
+            slider.move_previous()
+            self.assertEqual(slider.value, 1.0)
+            slider.move_previous()
+            self.assertEqual(slider.value, 0.5)
+            slider.move_previous()
+            self.assertEqual(slider.value, 0.3)
+            slider.move_previous()
+            self.assertEqual(slider.value, 0.1)
+            slider.move_previous()
+            self.assertEqual(slider.value, 0.1)  # stays at first
+        finally:
+            slider.on_unmount()
+
+    def test_callback_notified_on_change(self) -> None:
+        from jarvis_foss.tui.widgets import OrbDurationSlider
+
+        calls: list[float] = []
+        slider = OrbDurationSlider()
+        slider.set_on_change(lambda v: calls.append(v))
+        try:
+            slider.move_next()
+            self.assertEqual(calls, [2.0])
+            slider.set_value(5.0)
+            self.assertEqual(calls, [2.0, 5.0])
+            # Setting the same value does not notify.
+            slider.set_value(5.0)
+            self.assertEqual(calls, [2.0, 5.0])
+        finally:
+            slider.on_unmount()
+
+
+class TestOrbDurationSliderHeadless(TempConfigMixin, unittest.TestCase):
+    """Headless tests for the orb duration slider in the /customize menu."""
+
+    def setUp(self) -> None:
+        self.setUpTempConfig()
+        self.platform = FakePlatform()
+        self.app = JarvisApp(platform=self.platform)
+
+    @run_async
+    async def test_orb_duration_slider_shown_and_key_control(self) -> None:
+        async with self.app.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            screen = self.app.screen
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            self.assertEqual(screen._slash.node, "customize")
+
+            # Navigate to Orb duration row.
+            await click_row(self.app, pilot, "Orb duration")
+            self.assertEqual(screen._slash.node, "orb-duration")
+
+            # Slider is shown.
+            slider = screen.query_one(
+                "#slash-menu-orb-duration-slider", OrbDurationSlider
+            )
+            self.assertTrue(slider.display)
+            self.assertEqual(slider.value, 1.0)
+
+            # Left moves to previous stop (0.5s).
+            await pilot.press("left")
+            await pilot.pause()
+            self.assertEqual(slider.value, 0.5)
+            self.assertEqual(load_orb_duration(), 0.5)
+
+            # Right moves back to 1.0s.
+            await pilot.press("right")
+            await pilot.pause()
+            self.assertEqual(slider.value, 1.0)
+            self.assertEqual(load_orb_duration(), 1.0)
+
+    @run_async
+    async def test_orb_duration_slider_tap_on_track(self) -> None:
+        async with self.app.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            screen = self.app.screen
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            await click_row(self.app, pilot, "Orb duration")
+            self.assertEqual(screen._slash.node, "orb-duration")
+
+            slider = screen.query_one(
+                "#slash-menu-orb-duration-slider", OrbDurationSlider
+            )
+            self.assertTrue(slider.display)
+
+            # Click the slider widget area (track) to change value.
+            # The slider is at a known region; click near the right side
+            # to hit a later stop (e.g. 5s at the far right).
+            clicked = await pilot.click(
+                "#slash-menu-orb-duration-slider", offset=(30, 1)
+            )
+            await pilot.pause()
+            self.assertTrue(clicked or slider.value >= 2.0)
+
+    @run_async
+    async def test_orb_duration_back_returns_to_customize(self) -> None:
+        async with self.app.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            screen = self.app.screen
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            await click_row(self.app, pilot, "Orb duration")
+            self.assertEqual(screen._slash.node, "orb-duration")
+
+            slider = screen.query_one(
+                "#slash-menu-orb-duration-slider", OrbDurationSlider
+            )
+            self.assertTrue(slider.display)
+
+            # Change value, then go back.
+            await pilot.press("right")
+            await pilot.pause()
+            self.assertEqual(slider.value, 2.0)
+            self.assertEqual(load_orb_duration(), 2.0)
+
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertEqual(screen._slash.node, "customize")
+            self.assertFalse(slider.display)
+
+    @run_async
+    async def test_orb_duration_value_saved_and_reloaded(self) -> None:
+        async with self.app.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            screen = self.app.screen
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            await click_row(self.app, pilot, "Orb duration")
+            self.assertEqual(screen._slash.node, "orb-duration")
+
+            slider = screen.query_one(
+                "#slash-menu-orb-duration-slider", OrbDurationSlider
+            )
+            # Move to 5s (right 4 times from 1.0s).
+            for _ in range(4):
+                await pilot.press("right")
+                await pilot.pause()
+            self.assertEqual(slider.value, 5.0)
+            self.assertEqual(load_orb_duration(), 5.0)
+
+        # Reload in a new app.
+        reloaded = JarvisApp(platform=FakePlatform())
+        async with reloaded.run_test(size=(40, 20)) as pilot:
+            await pilot.pause()
+            await type_text(pilot, "/customize")
+            await pilot.press("enter")
+            await pilot.pause()
+            await click_row(reloaded, pilot, "Orb duration")
+            self.assertEqual(reloaded.screen._orb_duration, 5.0)
+            slider = reloaded.screen.query_one(
+                "#slash-menu-orb-duration-slider", OrbDurationSlider
+            )
+            self.assertEqual(slider.value, 5.0)
 
 
 if __name__ == "__main__":

@@ -13,9 +13,15 @@ from textual.events import MouseDown, MouseMove, MouseUp
 from textual.widgets import Input, OptionList, Static
 from textual.widgets.option_list import Option
 
+from jarvis_foss.tui.orb import ORB_MODES, normalize_orb_mode
 from jarvis_foss.tui.settings import (
+    DEFAULT_ORB_ANIMATION,
+    DEFAULT_ORB_DURATION,
     MAX_SPINNER_SPEED,
     MIN_SPINNER_SPEED,
+    ORB_DURATION_STOPS,
+    load_orb_duration,
+    save_orb_duration,
     spinner_cycle_seconds,
 )
 from jarvis_foss.tui.slash_menu_data import (
@@ -29,12 +35,17 @@ from jarvis_foss.tui.slash_menu_data import (
     MESSENGER_ASK_LABEL,
     MESSENGER_SMS_LABEL,
     MESSENGER_WHATSAPP_LABEL,
+    ORB_DURATION_ENTRY_LABEL,
+    ORB_DURATION_SUBMENU_TITLE,
+    ORB_ENTRY_LABEL,
+    ORB_SUBMENU_TITLE,
     SPEED_ENTRY_LABEL,
     SPEED_SUBMENU_TITLE,
     SPINNER_ENTRY_LABEL,
     SPINNER_SUBMENU_TITLE,
 )
 from jarvis_foss.tui.theme import PALETTE
+from jarvis_foss.tui.widgets import OrbDurationSlider, OrbPreview
 
 
 @dataclass(frozen=True)
@@ -71,6 +82,10 @@ class SlashMenuController:
         restore_speed: Callable[[int], None],
         get_saved_messenger: Callable[[], str] | None = None,
         save_messenger: Callable[[str], str | None] | None = None,
+        get_saved_orb: Callable[[], str] | None = None,
+        save_orb: Callable[[str], str | None] | None = None,
+        get_saved_orb_duration: Callable[[], float] | None = None,
+        save_orb_duration: Callable[[float], str | None] | None = None,
     ) -> None:
         self._get_saved_speed = get_saved_speed
         self._save_speed = save_speed
@@ -78,12 +93,21 @@ class SlashMenuController:
         self._restore_speed_callback = restore_speed
         self._get_saved_messenger = get_saved_messenger or (lambda: "ask")
         self._save_messenger = save_messenger or (lambda _value: None)
+        self._get_saved_orb = (
+            get_saved_orb or (lambda: DEFAULT_ORB_ANIMATION)
+        )
+        self._save_orb = save_orb or (lambda _value: None)
+        self._get_saved_orb_duration = (
+            get_saved_orb_duration or (lambda: DEFAULT_ORB_DURATION)
+        )
+        self._save_orb_duration = save_orb_duration or (lambda _value: None)
         self._stack: list[str] = []
         self._query = ""
         self._rows: list[MenuRow] = []
         self._highlight: int | None = None
         self._status: str | None = None
         self._preview_level: int | None = None
+        self._selected_orb: str | None = None
 
     @property
     def active(self) -> bool:
@@ -117,6 +141,21 @@ class SlashMenuController:
             return f" {self._status}"
         return ""
 
+    @property
+    def orb_preview_mode(self) -> str | None:
+        """Mode currently highlighted in the Orb animation submenu."""
+        if not self.active or self.node != "orb":
+            return None
+        row = self.highlighted_row
+        if row is None or row.kind != "orb":
+            return None
+        return str(row.payload)
+
+    @property
+    def orb_duration(self) -> float:
+        """Current saved orb play duration in seconds."""
+        return self._get_saved_orb_duration()
+
     def _row(self, key: str, kind: str, label: str, description: str = "",
              example: str = "", payload: object = None, *,
              selectable: bool = True, current: bool = False) -> MenuRow:
@@ -139,6 +178,11 @@ class SlashMenuController:
             description,
             "Esc goes back",
         )
+
+    def _current_orb_mode(self) -> str:
+        if self._selected_orb is not None:
+            return self._selected_orb
+        return normalize_orb_mode(self._get_saved_orb())
 
     def _build_rows(self) -> list[MenuRow]:
         node = self.node
@@ -188,12 +232,28 @@ class SlashMenuController:
                     "spinner",
                 ),
                 self._row(
+                    "customize-orb",
+                    "customize",
+                    ORB_ENTRY_LABEL,
+                    self._current_orb_mode(),
+                    "10 modes",
+                    "orb",
+                ),
+                self._row(
                     "customize-messenger",
                     "customize",
                     DEFAULT_MESSENGER_ENTRY_LABEL,
                     messenger_label,
                     "Ask or SMS",
                     "messenger",
+                ),
+                self._row(
+                    "customize-orb-duration",
+                    "customize",
+                    ORB_DURATION_ENTRY_LABEL,
+                    f"{self._get_saved_orb_duration():g}s",
+                    "Play time",
+                    "orb-duration",
                 ),
             ]
 
@@ -253,6 +313,28 @@ class SlashMenuController:
                     )
                 )
             return rows
+
+        if node == "orb":
+            saved = self._current_orb_mode()
+            rows = [self._back_row(ORB_SUBMENU_TITLE)]
+            for mode in ORB_MODES:
+                rows.append(
+                    self._row(
+                        f"orb-{mode}",
+                        "orb",
+                        mode,
+                        "",
+                        f"orb {mode}",
+                        mode,
+                        current=mode == saved,
+                    )
+                )
+            return rows
+
+        if node == "orb-duration":
+            # The orb duration submenu shows the slider widget instead of
+            # a list of options; only a back row is listed here.
+            return [self._back_row(ORB_DURATION_SUBMENU_TITLE)]
 
         return []
 
@@ -427,6 +509,19 @@ class SlashMenuController:
                 )
                 self._rebuild(preferred_key=preferred, prefer_non_back=True)
                 return SelectResult(True)
+            if row.payload == "orb":
+                self._stack.append("orb")
+                self._status = None
+                saved = self._current_orb_mode()
+                self._rebuild(
+                    preferred_key=f"orb-{saved}", prefer_non_back=True
+                )
+                return SelectResult(True)
+            if row.payload == "orb-duration":
+                self._stack.append("orb-duration")
+                self._status = None
+                self._rebuild(prefer_non_back=True)
+                return SelectResult(True)
             self._stack.append("spinner")
             self._status = None
             self._rebuild_for_current()
@@ -458,6 +553,15 @@ class SlashMenuController:
             self._preview_level = level
             self._status = error
             self._rebuild_for_current(preferred_key=f"speed-{level}")
+            return SelectResult(True)
+
+        if row.kind == "orb":
+            mode = normalize_orb_mode(row.payload)
+            error = self._save_orb(mode)
+            self._status = error
+            if error is None:
+                self._selected_orb = mode
+            self._rebuild_for_current(preferred_key=f"orb-{mode}")
             return SelectResult(True)
 
         return SelectResult(False)
@@ -540,9 +644,9 @@ def render_row(row: MenuRow) -> Text:
         label_style = PALETTE["muted"]
     elif row.kind in ("app", "back", "messenger"):
         label_style = f"bold {PALETTE['accent']}"
-    elif row.kind == "speed" and row.current:
+    elif row.kind in ("speed", "orb") and row.current:
         label_style = f"bold {PALETTE['accent']}"
-    elif row.kind in ("customize", "spinner"):
+    elif row.kind in ("customize", "spinner", "orb-duration"):
         label_style = f"bold {PALETTE['text']}"
     else:
         label_style = PALETTE["text"]
@@ -556,15 +660,19 @@ def render_row(row: MenuRow) -> Text:
 
 
 class SlashMenu(Vertical):
-    """Slash menu panel with a scrollable list and one preview line."""
+    """Slash menu panel with a scrollable list, preview line, and sliders."""
 
     can_focus = False
     LIST_ID = "slash-menu-list"
     PREVIEW_ID = "slash-menu-preview"
+    ORB_PREVIEW_ID = "slash-menu-orb-preview"
+    ORB_DURATION_SLIDER_ID = "slash-menu-orb-duration-slider"
 
     def compose(self):
         yield SlashOptionList(id=self.LIST_ID)
         yield Static("", id=self.PREVIEW_ID, markup=False)
+        yield OrbPreview(id=self.ORB_PREVIEW_ID, classes="orb-preview")
+        yield OrbDurationSlider(id=self.ORB_DURATION_SLIDER_ID, classes="orb-duration-slider")
 
     def on_mount(self) -> None:
         self.display = False
@@ -575,6 +683,10 @@ class SlashMenu(Vertical):
         highlighted: int | None,
         preview: str,
         max_list_rows: int,
+        orb_preview_mode: str | None = None,
+        orb_preview_rows: int = 0,
+        orb_duration: float | None = None,
+        on_orb_duration_change=None,
     ) -> None:
         list_widget = self.query_one(f"#{self.LIST_ID}", SlashOptionList)
         options = [
@@ -594,9 +706,17 @@ class SlashMenu(Vertical):
         list_widget.highlighted = highlighted
         self.query_one(f"#{self.PREVIEW_ID}", Static).update(preview)
         self.display = True
+        self.set_orb_preview(orb_preview_mode, orb_preview_rows)
+        self.set_orb_duration_slider(orb_duration, on_orb_duration_change)
 
     def update_highlight(
-        self, highlighted: int | None, preview: str
+        self,
+        highlighted: int | None,
+        preview: str,
+        orb_preview_mode: str | None = None,
+        orb_preview_rows: int = 0,
+        orb_duration: float | None = None,
+        on_orb_duration_change=None,
     ) -> None:
         """Move only the highlight, scrolling as little as needed.
 
@@ -609,6 +729,25 @@ class SlashMenu(Vertical):
         list_widget.highlighted = highlighted
         list_widget.scroll_to_highlight()
         self.query_one(f"#{self.PREVIEW_ID}", Static).update(preview)
+        self.set_orb_preview(orb_preview_mode, orb_preview_rows)
+        self.set_orb_duration_slider(orb_duration, on_orb_duration_change)
+
+    def set_orb_duration_slider(
+        self, seconds: float | None, on_change=None
+    ) -> None:
+        """Show the orb duration slider when the orb-duration row is active,
+        hide it otherwise.  ``seconds`` is the current value to display."""
+        try:
+            slider = self.query_one(f"#{self.ORB_DURATION_SLIDER_ID}", OrbDurationSlider)
+        except Exception:
+            return
+        if seconds is None:
+            slider.display = False
+            return
+        if on_change is not None:
+            slider.set_on_change(on_change)
+        slider.set_value(seconds, call_callback=False)
+        slider.display = True
 
     def update_max_rows(self, max_list_rows: int) -> None:
         if not self.display:
@@ -616,7 +755,40 @@ class SlashMenu(Vertical):
         list_widget = self.query_one(f"#{self.LIST_ID}", SlashOptionList)
         list_widget.styles.max_height = max(1, max_list_rows)
 
+    def set_orb_preview(
+        self, mode: str | None, rows: int = 0
+    ) -> None:
+        """Show or hide the live orb preview inside the menu."""
+        try:
+            preview = self.query_one(
+                f"#{self.ORB_PREVIEW_ID}", OrbPreview
+            )
+        except Exception:
+            return
+        if not self.display or mode is None or rows <= 0:
+            preview.hide_preview()
+            preview.display = False
+            return
+        preview.set_preview_rows(rows)
+        preview.display = True
+        preview.show_mode(mode)
+
     def hide(self) -> None:
+        try:
+            preview = self.query_one(
+                f"#{self.ORB_PREVIEW_ID}", OrbPreview
+            )
+            preview.hide_preview()
+            preview.display = False
+        except Exception:
+            pass
+        try:
+            slider = self.query_one(
+                f"#{self.ORB_DURATION_SLIDER_ID}", OrbDurationSlider
+            )
+            slider.display = False
+        except Exception:
+            pass
         if self._press_cleanup_needed():
             list_widget = self.query_one(f"#{self.LIST_ID}", SlashOptionList)
             list_widget._press_y = None
@@ -761,16 +933,19 @@ class MessengerMenu(SlashMenu):
 
     LIST_ID = "messenger-menu-list"
     PREVIEW_ID = "messenger-menu-preview"
+    ORB_PREVIEW_ID = "messenger-menu-orb-preview"
 
 
 class CommandInput(Input):
     """Input that routes menu navigation keys to the focused screen."""
 
     BINDINGS = [
-        *Input.BINDINGS,
         Binding("up", "menu_up", "Menu up", show=False),
         Binding("down", "menu_down", "Menu down", show=False),
+        Binding("left", "menu_left", "Menu left", show=False),
+        Binding("right", "menu_right", "Menu right", show=False),
         Binding("escape", "menu_escape", "Menu back", show=False),
+        *Input.BINDINGS,
     ]
 
     def _menu_handler(self, name: str):
@@ -790,6 +965,18 @@ class CommandInput(Input):
         if handler is not None:
             handler(1)
 
+    def action_menu_left(self) -> None:
+        handler = self._menu_handler("slash_menu_left")
+        if handler is not None and handler():
+            return
+        self.action_cursor_left()
+
+    def action_menu_right(self) -> None:
+        handler = self._menu_handler("slash_menu_right")
+        if handler is not None and handler():
+            return
+        self.action_cursor_right()
+
     def action_menu_escape(self) -> None:
         handler = self._menu_handler("slash_escape")
         if handler is not None:
@@ -807,6 +994,7 @@ __all__ = [
     "MenuRow",
     "MessengerMenu",
     "MessengerMenuController",
+    "OrbDurationSlider",
     "SelectResult",
     "SlashMenu",
     "SlashMenuController",

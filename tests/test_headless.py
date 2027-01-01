@@ -416,6 +416,17 @@ class TestHeadless(unittest.IsolatedAsyncioTestCase):
                 app._platform.get_wifi = long_wifi
 
                 await self._run_command(pilot, "wifi", app=app)
+                import asyncio
+
+                orb = app.screen.query_one("#orb")
+                loop = asyncio.get_running_loop()
+                deadline = loop.time() + 5.0
+                while orb.display:
+                    if loop.time() >= deadline:
+                        self.fail(
+                            f"Orb did not disappear within timeout at {cols} cols"
+                        )
+                    await asyncio.sleep(0.01)
                 output = app.screen.query_one("#output")
                 text = output_text(output)
                 self.assertIn("ENDWORD", text,

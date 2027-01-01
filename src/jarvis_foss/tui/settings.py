@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from jarvis_foss.tui.orb import DEFAULT_ORB_MODE, normalize_orb_mode
+
 #: Default spinner speed level (1 slowest, 10 fastest/current).
 DEFAULT_SPINNER_SPEED = 5
 
@@ -17,6 +19,17 @@ MESSENGER_SMS = "sms"
 
 MIN_SPINNER_SPEED = 1
 MAX_SPINNER_SPEED = 10
+
+#: Default orb animation stored in settings.json (validated against orb.py).
+DEFAULT_ORB_ANIMATION = DEFAULT_ORB_MODE
+normalize_orb_animation = normalize_orb_mode
+
+#: Orb play duration (seconds): how long the chosen animation plays before the
+#: orb flies to the status bar.  Only the play time changes; shrink (0.4s),
+#: flight (0.4s) and the input slide (0.25s) are unaffected.
+DEFAULT_ORB_DURATION = 1.0
+#: Exactly these stops are offered in the /customize slider.
+ORB_DURATION_STOPS = (0.1, 0.3, 0.5, 1.0, 2.0, 3.0, 5.0)
 
 #: Seconds per full left-right-left spinner cycle for each speed level.
 SPINNER_SPEED_SECONDS = {
@@ -64,6 +77,23 @@ def normalize_default_messenger(value: Any) -> str:
     return MESSENGER_ASK
 
 
+def normalize_orb_duration(value: Any) -> float:
+    """Return a valid orb duration stop, falling back to 1s."""
+    if isinstance(value, bool):
+        return DEFAULT_ORB_DURATION
+    if isinstance(value, (int, float)):
+        seconds = float(value)
+    else:
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            return DEFAULT_ORB_DURATION
+    for stop in ORB_DURATION_STOPS:
+        if abs(seconds - stop) < 1e-9:
+            return stop
+    return DEFAULT_ORB_DURATION
+
+
 def load_settings() -> dict[str, Any]:
     """Load settings, returning defaults if the file is missing or corrupt."""
     path = settings_path()
@@ -71,12 +101,26 @@ def load_settings() -> dict[str, Any]:
         with path.open("r", encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError, TypeError, RecursionError):
-        return {"spinner_speed": DEFAULT_SPINNER_SPEED}
+        return {
+            "spinner_speed": DEFAULT_SPINNER_SPEED,
+            "orb_animation": DEFAULT_ORB_ANIMATION,
+            "orb_duration": DEFAULT_ORB_DURATION,
+        }
     if not isinstance(data, dict):
-        return {"spinner_speed": DEFAULT_SPINNER_SPEED}
+        return {
+            "spinner_speed": DEFAULT_SPINNER_SPEED,
+            "orb_animation": DEFAULT_ORB_ANIMATION,
+            "orb_duration": DEFAULT_ORB_DURATION,
+        }
     settings = dict(data)
     settings["spinner_speed"] = normalize_spinner_speed(
         settings.get("spinner_speed")
+    )
+    settings["orb_animation"] = normalize_orb_mode(
+        settings.get("orb_animation")
+    )
+    settings["orb_duration"] = normalize_orb_duration(
+        settings.get("orb_duration")
     )
     if "default_messenger" in settings:
         settings["default_messenger"] = normalize_default_messenger(
@@ -90,6 +134,16 @@ def load_default_messenger() -> str:
     return normalize_default_messenger(
         load_settings().get("default_messenger")
     )
+
+
+def load_orb_animation() -> str:
+    """Return the saved orb animation (Breathe if unset or invalid)."""
+    return normalize_orb_mode(load_settings().get("orb_animation"))
+
+
+def load_orb_duration() -> float:
+    """Return the saved orb play duration (1s if unset or invalid)."""
+    return normalize_orb_duration(load_settings().get("orb_duration"))
 
 
 def _save_settings(settings: dict[str, Any]) -> str | None:
@@ -118,6 +172,22 @@ def load_spinner_speed() -> int:
     return int(load_settings()["spinner_speed"])
 
 
+def save_orb_animation(mode: str) -> str | None:
+    """Save the orb animation without losing other settings."""
+    normalized = normalize_orb_mode(mode)
+    settings = load_settings()
+    settings["orb_animation"] = normalized
+    return _save_settings(settings)
+
+
+def save_orb_duration(seconds: float) -> str | None:
+    """Save the orb play duration without losing other settings."""
+    normalized = normalize_orb_duration(seconds)
+    settings = load_settings()
+    settings["orb_duration"] = normalized
+    return _save_settings(settings)
+
+
 def save_spinner_speed(level: int) -> str | None:
     """Save the spinner speed level.
 
@@ -131,18 +201,27 @@ def save_spinner_speed(level: int) -> str | None:
 
 __all__ = [
     "DEFAULT_MESSENGER",
+    "DEFAULT_ORB_ANIMATION",
+    "DEFAULT_ORB_DURATION",
     "DEFAULT_SPINNER_SPEED",
     "MAX_SPINNER_SPEED",
     "MESSENGER_ASK",
     "MESSENGER_SMS",
     "MIN_SPINNER_SPEED",
+    "ORB_DURATION_STOPS",
     "SPINNER_SPEED_SECONDS",
     "load_default_messenger",
+    "load_orb_animation",
+    "load_orb_duration",
     "load_settings",
     "load_spinner_speed",
     "normalize_default_messenger",
+    "normalize_orb_animation",
+    "normalize_orb_duration",
     "normalize_spinner_speed",
     "save_default_messenger",
+    "save_orb_animation",
+    "save_orb_duration",
     "save_spinner_speed",
     "settings_path",
     "spinner_cycle_seconds",

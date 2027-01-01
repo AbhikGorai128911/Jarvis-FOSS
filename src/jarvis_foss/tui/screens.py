@@ -1,6 +1,8 @@
 """Textual screens for Jarvis-FOSS."""
 
+import asyncio
 import json
+from time import monotonic
 
 from jarvis_foss import __version__
 from jarvis_foss.core.router import CommandRouter
@@ -13,26 +15,71 @@ from jarvis_foss.tui.slash_menu import (
     SlashMenu,
     SlashMenuController,
 )
+from jarvis_foss.tui.orb import (
+    fit_orb_canvas,
+    normalize_orb_mode,
+    orb_preferred_scale,
+)
 from jarvis_foss.tui.settings import (
+    DEFAULT_ORB_DURATION,
     load_default_messenger,
+    load_orb_animation,
+    load_orb_duration,
     load_spinner_speed,
+    normalize_orb_duration,
     save_default_messenger,
+    save_orb_animation,
+    save_orb_duration,
     save_spinner_speed,
 )
-from jarvis_foss.tui.theme import build_logo
-from jarvis_foss.tui.widgets import ActivitySpinner, KeyHints, OutputLog
+from jarvis_foss.tui.theme import PALETTE, build_logo
+from jarvis_foss.tui.widgets import (
+    ActivitySpinner,
+    KeyHints,
+    Orb,
+    OFFSET_SLIDE_STEPS,
+    OrbDurationSlider,
+    OutputLog,
+    STATUS_BAR_HEIGHT,
+    StatusBar,
+    ThrottledOffsetMixin,
+    format_clock,
+)
 
 from textual import work
 from textual.binding import Binding
 from textual.containers import Container, Vertical
 from textual.css.query import NoMatches
-from textual.events import Resize
-from textual.geometry import Offset
+from textual.events import Resize, ScreenResume, ScreenSuspend
+from textual.geometry import Offset, Region
 from textual.screen import Screen
+from textual.timer import Timer
+from rich.cells import cell_len
 from textual.widgets import Input, OptionList, Static
 
 #: Duration (seconds) for the input bar and key hints sliding down.
 HOME_SLIDE_DURATION = 0.25
+#: Number of slide steps and visible positions (start + steps).
+HOME_SLIDE_STEPS = OFFSET_SLIDE_STEPS
+HOME_SLIDE_POSITIONS = HOME_SLIDE_STEPS + 1
+HOME_SLIDE_FRAMES = HOME_SLIDE_POSITIONS
+
+#: How long the captured banner pixels take to shrink into the orb.
+ORB_SHRINK_DURATION = 0.4
+#: Number of shrink steps; frame 0 is drawn on Enter, so there
+#: are ``ORB_SHRINK_STEPS + 1`` (9) visible shrink frames.
+ORB_SHRINK_STEPS = 8
+ORB_SHRINK_FRAMES = ORB_SHRINK_STEPS + 1
+#: How long the orb plays at full size where the banner was.
+ORB_PLAY_DURATION = 1.0
+#: How long the orb takes to fly into the centre of the status bar.
+ORB_FLY_DURATION = 0.4
+#: Frame interval for the orb flight (20 fps, matching the orb drawing).
+ORB_STEP_INTERVAL = 0.05
+#: Relative scale of the orb when it reaches the status bar.
+ORB_FLY_END_SCALE = 0.24
+#: How often the status-bar clock is refreshed.
+CLOCK_REFRESH_SECONDS = 1.0
 
 #: /help text listing both app and backend commands.
 #: Every line fits within 40 columns.
@@ -102,6 +149,10 @@ HELP_TEXT = (
 )
 
 
+class SlideBar(ThrottledOffsetMixin, Container):
+    """Input bar container whose offset slide is layout-throttled."""
+
+
 #: Short error for unknown slash commands.
 UNKNOWN_SLASH_ERROR = "Unknown slash command. Type /help to see available commands."
 
@@ -124,8 +175,11 @@ class MainScreen(Screen):
         self._bash_history: list[str] = []
         self._slide_token = 0
         self._slide_in_progress = False
+        self._slide_completing_token: int | None = None
+        self._paint_epoch = 0
         self._spinner_speed = load_spinner_speed()
         self._default_messenger = load_default_messenger()
+        self._orb_animation = load_orb_animation()
         self._router.default_messenger = self._default_messenger
         self._messenger = MessengerMenuController()
         self._slash = SlashMenuController(
@@ -135,7 +189,24 @@ class MainScreen(Screen):
             self._restore_spinner_speed,
             lambda: self._default_messenger,
             self._save_default_messenger,
+            lambda: self._orb_animation,
+            self._save_orb_animation,
+            lambda: self._orb_duration,
+            self._save_orb_duration,
         )
+        self._orb_duration = load_orb_duration()
+        self._orb_token = 0
+        self._orb_task: asyncio.Task[None] | None = None
+        self._clock_timer: Timer | None = None
+        self._orb_start_center: tuple[float, float] = (0.0, 0.0)
+        self._orb_full_scale = 1.0
+        self._orb_canvas: tuple[int, int] = (24, 12)
+        self._banner_cells: list[list[object]] = []
+        self._banner_screen_pos: tuple[int, int] = (0, 0)
+
+    def _compositor_refresh(self) -> None:
+        super()._compositor_refresh()
+        self._paint_epoch += 1
 
     def compose(self):
         yield Vertical(
@@ -143,10 +214,11 @@ class MainScreen(Screen):
             Static(f"v{__version__}", id="version"),
             id="home-hero",
         )
+        yield StatusBar(id="status-bar")
         yield OutputLog(id="output")
         yield SlashMenu(id="slash-menu")
         yield MessengerMenu(id="messenger-menu")
-        yield Container(
+        yield SlideBar(
             CommandInput(
                 placeholder="Type a command... (/help)", id="command-input"
             ),
@@ -156,20 +228,40 @@ class MainScreen(Screen):
             id="input-bar",
         )
         yield KeyHints(id="key-hints")
+        yield Orb(id="orb")
+        yield Static(id="echo-shield", markup=False)
+
+    def _update_compact_class(self) -> None:
+        height = self.app.size.height or self.size.height or 20
+        self.set_class(height <= 8, "compact")
 
     def on_mount(self) -> None:
+        self._update_compact_class()
         self._refresh_logo(self.size.width or self.app.size.width)
         self.query_one("#command-input", Input).focus()
 
+    def on_unmount(self) -> None:
+        """Stop timers and animations."""
+        self._stop_slide()
+        self._stop_orb_task()
+        self._stop_clock()
+
     def on_resize(self, event: Resize) -> None:
+        self._update_compact_class()
         self._refresh_logo(event.size.width)
+        was_sliding = self._slide_in_progress
+        self._stop_slide()
         spinner = self.query_one("#activity-spinner", ActivitySpinner)
+        if was_sliding:
+            spinner.set_ready(True)
         if spinner.is_animating:
             spinner.refresh()
         if self._slash.active:
-            self.query_one("#slash-menu", SlashMenu).update_max_rows(
-                self._slash_max_list_rows()
+            menu = self.query_one("#slash-menu", SlashMenu)
+            menu.set_orb_preview(
+                self._slash.orb_preview_mode, self._orb_preview_rows()
             )
+            menu.update_max_rows(self._slash_max_list_rows())
         if self._messenger.active:
             self.query_one("#messenger-menu", MessengerMenu).update_max_rows(
                 self._messenger_max_list_rows()
@@ -182,16 +274,27 @@ class MainScreen(Screen):
         """Stop any slide animation and restore the bars to layout position."""
         self._slide_token += 1
         self._slide_in_progress = False
+        self._slide_completing_token = None
         for selector in ("#input-bar", "#key-hints"):
-            widget = self.query_one(selector)
+            try:
+                widget = self.query_one(selector)
+            except NoMatches:
+                continue
             self.app.animator.force_stop_animation(widget, "offset")
             widget.offset = (0, 0)
 
     def _show_home(self) -> None:
         self._stop_slide()
+        self._stop_orb_task()
         self._is_home = True
         self.add_class("home")
         self._refresh_logo(self.size.width or self.app.size.width)
+        self._stop_clock()
+        try:
+            status_bar = self.query_one("#status-bar", StatusBar)
+        except NoMatches:
+            return
+        status_bar.reset()
 
     def _show_output(self) -> None:
         if self._is_home:
@@ -199,52 +302,464 @@ class MainScreen(Screen):
             self.remove_class("home")
 
     def _on_slide_complete(self, token: int) -> None:
+        if (
+            token != self._slide_token
+            or not self._slide_in_progress
+            or self._slide_completing_token == token
+        ):
+            return
+        self._slide_completing_token = token
+        for selector in ("#input-bar", "#key-hints"):
+            try:
+                widget = self.query_one(selector)
+            except NoMatches:
+                continue
+            self.app.animator.force_stop_animation(widget, "offset")
+            widget.offset = Offset(0, 0)
+        # Wait for the docked layout to be applied before reporting the slide
+        # finished, so widget.region is already at the final row.
+        self.call_after_refresh(self._finish_slide, token)
+
+    def _finish_slide(self, token: int) -> None:
         if token != self._slide_token or not self._slide_in_progress:
             return
         self._slide_in_progress = False
+        self._slide_completing_token = None
         try:
             spinner = self.query_one("#activity-spinner", ActivitySpinner)
         except NoMatches:
             return
         spinner.set_ready(True)
 
-    def _begin_leaving_home(self) -> None:
-        """Hide the hero and slide the input bar and key hints to the bottom."""
+    def _remember_home_center(self) -> None:
+        """Cache the banner centre/cells while the home hero is laid out."""
+        if not self._is_home:
+            return
+        self._capture_banner_pixels()
+
+    @staticmethod
+    def _style_rgb(style) -> tuple[int, int, int]:
+        """Extract an RGB colour from a Rich style (fallback: app text)."""
+        color = getattr(style, "color", None)
+        if color is not None:
+            try:
+                triplet = color.get_truecolor()
+            except Exception:
+                triplet = getattr(color, "triplet", None)
+            if triplet is not None:
+                return (triplet.red, triplet.green, triplet.blue)
+        value = PALETTE["text"].lstrip("#")
+        return (
+            int(value[0:2], 16),
+            int(value[2:4], 16),
+            int(value[4:6], 16),
+        )
+
+    def _capture_banner_pixels(self) -> bool:
+        """Capture the rendered JARVIS-FOSS cells and screen position.
+
+        Keeps the previous capture when the logo is currently hidden (for
+        example while the slash menu is open) so the shrink animation
+        still starts from the real banner pixels.
+        """
+        try:
+            logo = self.query_one("#logo", Static)
+        except NoMatches:
+            return False
+        if not logo.display:
+            return False
+        region = logo.region
+        if region.width <= 0 or region.height <= 0:
+            return False
+        width = region.width
+        height = region.height
+        rows: list[list[object]] = []
+        try:
+            strips = logo.render_lines(Region(0, 0, width, height))
+        except Exception:
+            strips = []
+        for strip in strips:
+            cells: list[object] = [None] * width
+            col = 0
+            for text, style, control in strip:
+                if control:
+                    continue
+                rgb = self._style_rgb(style)
+                for char in text:
+                    if col >= width:
+                        break
+                    char_width = cell_len(char)
+                    if char_width == 0:
+                        continue
+                    if char != " " and not char.isspace():
+                        cells[col] = (char, rgb, None)
+                    col += max(1, char_width)
+                if col >= width:
+                    break
+            rows.append(cells)
+        if not any(cell is not None for row in rows for cell in row):
+            # Fallback: use the plain banner text at the logo's centre.
+            plain = build_logo(width).plain.splitlines() or ["JARVIS-FOSS"]
+            rows = []
+            accent = self._style_rgb(None)
+            for line in plain:
+                cells = [None] * width
+                start = max(0, (width - len(line)) // 2)
+                for offset, char in enumerate(line):
+                    if char != " ":
+                        cells[start + offset] = (char, accent, None)
+                rows.append(cells)
+
+        used_rows = [
+            y
+            for y, row in enumerate(rows)
+            if any(cell is not None for cell in row)
+        ]
+        if not used_rows:
+            return False
+        min_row = min(used_rows)
+        max_row = max(used_rows)
+        used_cols = [
+            x
+            for y in range(min_row, max_row + 1)
+            for x, cell in enumerate(rows[y])
+            if cell is not None
+        ]
+        min_col = min(used_cols)
+        max_col = max(used_cols)
+        banner_x = region.x + min_col
+        banner_y = region.y + min_row
+        banner_w = max_col - min_col + 1
+        banner_h = max_row - min_row + 1
+        center_y = banner_y + banner_h / 2.0
+        self._orb_start_center = (
+            banner_x + banner_w / 2.0,
+            center_y,
+        )
+        self._banner_cells = [
+            list(row[min_col : max_col + 1])
+            for row in rows[min_row : max_row + 1]
+        ]
+        self._banner_screen_pos = (banner_x, banner_y)
+        return True
+
+    def _orb_geometry_for_screen(self, mode: str) -> tuple[float, int, int]:
+        width = self.size.width or self.app.size.width or 40
+        height = self.size.height or self.app.size.height or 20
+        preferred = orb_preferred_scale(width, height)
+        max_cols = max(8, width - 2)
+        # The orb starts centred on the banner. Keep the whole canvas on
+        # screen above that centre so the top is never clipped, and shrink
+        # further on short screens.
+        center_y = self._orb_start_center[1]
+        if center_y <= 0:
+            center_y = (self.app.size.height or height) / 2.0
+        rows_above = max(1, int(center_y * 2) + 1)
+        max_rows = max(1, min(height - 1, rows_above))
+        return fit_orb_canvas(mode, preferred, max_cols, max_rows)
+
+    def _place_orb_center(
+        self,
+        orb: Orb,
+        center_x: float,
+        center_y: float,
+        cols: int,
+        rows: int,
+    ) -> None:
+        left = int(round(center_x - cols / 2.0))
+        top = int(round(center_y - rows / 2.0))
+        origin = self.content_region
+        orb.offset = Offset(left - origin.x, top - origin.y)
+
+    def _begin_leaving_home(self, raw: str = "") -> None:
+        """Start the orb sequence and slide the input bar down."""
+        self._stop_orb_task()
+        self._stop_slide()
+        # Measure the home geometry while the hero is still laid out;
+        # _show_output() removes it from the layout.
+        hero = self.query_one("#home-hero")
         input_bar = self.query_one("#input-bar", Container)
         hints = self.query_one("#key-hints", KeyHints)
         home_input = input_bar.region
         home_hints = hints.region
+        screen_height = self.app.size.height or self.size.height or 20
+        gap = max(0, home_hints.y - home_input.bottom)
+        final_hints_y = screen_height - home_hints.height
+        final_input_y = final_hints_y - gap - home_input.height
+        start_input_offset = Offset(0, home_input.y - final_input_y)
+        start_hints_offset = Offset(0, home_hints.y - final_hints_y)
+        self._capture_banner_pixels()
+        if not self._banner_cells:
+            hero_region = hero.region
+            if hero_region.width > 0 and hero_region.height > 0:
+                self._orb_start_center = (
+                    hero_region.x + hero_region.width / 2.0,
+                    hero_region.y + hero_region.height / 2.0,
+                )
+            elif self._orb_start_center == (0.0, 0.0):
+                width = self.size.width or self.app.size.width or 40
+                height = self.size.height or self.app.size.height or 20
+                self._orb_start_center = (width / 2.0, height / 2.0)
+            self._banner_screen_pos = (
+                int(round(self._orb_start_center[0] - 6)),
+                int(round(self._orb_start_center[1])),
+            )
+            plain = "JARVIS-FOSS"
+            accent = self._style_rgb(None)
+            self._banner_cells = [
+                [(char, accent, None) for char in plain]
+            ]
 
+        # Switch at once to the final layout: the hero is hidden, the output
+        # and status bar appear, and the input bar/key hints are docked at the
+        # bottom.  Their negative offset then draws them at the old home
+        # position while animating back to Offset(0, 0), which is the resting
+        # state and cannot drift on later relayouts.
         self._show_output()
+        status_bar = self.query_one("#status-bar", StatusBar)
+        status_bar.set_reveal("hidden")
+        self._start_clock()
+        self.refresh(layout=True)
 
         self._slide_token += 1
         token = self._slide_token
         self._slide_in_progress = True
         spinner = self.query_one("#activity-spinner", ActivitySpinner)
         spinner.set_ready(False)
-
-        screen_height = self.app.size.height
-        final_hints_y = screen_height - home_hints.height
-        gap = home_hints.y - home_input.bottom
-        final_input_y = final_hints_y - gap - home_input.height
-
-        start_offsets = (
-            (input_bar, Offset(0, home_input.y - final_input_y)),
-            (hints, Offset(0, home_hints.y - final_hints_y)),
+        self._start_slide(
+            token, start_input_offset, start_hints_offset
         )
-        for widget, start_offset in start_offsets:
-            widget.offset = start_offset
-            widget.animate(
-                "offset",
-                Offset(0, 0),
-                duration=HOME_SLIDE_DURATION,
-                easing="linear",
-                on_complete=(
-                    (lambda token=token: self._on_slide_complete(token))
-                    if widget is input_bar
-                    else None
-                ),
+        self._start_orb_animation(raw)
+
+    def _start_slide(
+        self, token: int, input_offset: Offset, hints_offset: Offset
+    ) -> None:
+        """Animate the home-position offsets back to zero.
+
+        The widgets are already in the final docked layout; only their offset
+        changes.  Zero offset is the resting state.
+        """
+        if token != self._slide_token or not self._slide_in_progress:
+            return
+        input_bar = self.query_one("#input-bar", Container)
+        hints = self.query_one("#key-hints", KeyHints)
+        input_bar.offset = input_offset
+        hints.offset = hints_offset
+        input_bar.animate(
+            "offset",
+            Offset(0, 0),
+            duration=HOME_SLIDE_DURATION,
+            easing="linear",
+            on_complete=lambda token=token: self._on_slide_complete(token),
+        )
+        hints.animate(
+            "offset",
+            Offset(0, 0),
+            duration=HOME_SLIDE_DURATION,
+            easing="linear",
+        )
+
+    def _start_orb_animation(self, raw: str) -> None:
+        """Show the captured banner and start shrink -> play -> flight."""
+        orb = self.query_one("#orb", Orb)
+        shield = self.query_one("#echo-shield", Static)
+        mode = normalize_orb_mode(self._orb_animation)
+        scale, orb_cols, orb_rows = self._orb_geometry_for_screen(mode)
+        self._orb_full_scale = scale
+        self._orb_canvas = (orb_cols, orb_rows)
+        start_x, start_y = self._orb_start_center
+        banner = self._banner_cells
+        banner_w = len(banner[0]) if banner else 0
+        banner_h = len(banner)
+        width = self.size.width or self.app.size.width or 40
+        max_cols = max(8, width - 2)
+        shrink_cols = min(max_cols, max(orb_cols, banner_w))
+        height = self.size.height or self.app.size.height or 20
+        shrink_rows = max(orb_rows, banner_h)
+        shrink_rows = max(1, min(height, shrink_rows))
+        canvas_left = int(round(start_x - shrink_cols / 2.0))
+        canvas_top = int(round(start_y - shrink_rows / 2.0))
+        banner_left, banner_top = self._banner_screen_pos
+        banner_offset = (banner_left - canvas_left, banner_top - canvas_top)
+        orb_left = int(round(start_x - orb_cols / 2.0)) - canvas_left
+        orb_top = int(round(start_y - orb_rows / 2.0)) - canvas_top
+        orb.show_shrink(
+            mode,
+            scale,
+            shrink_cols,
+            shrink_rows,
+            banner,
+            banner_offset,
+            orb_cols,
+            orb_rows,
+            (orb_left, orb_top),
+        )
+        self._place_orb_center(
+            orb, start_x, start_y, shrink_cols, shrink_rows
+        )
+        shield.offset = Offset(0, STATUS_BAR_HEIGHT)
+        shield.update(f"> {raw}" if raw else "")
+        shield.display = True
+        self._orb_token += 1
+        token = self._orb_token
+        self._orb_task = asyncio.create_task(self._orb_animate(token))
+        self.refresh(layout=True)
+
+    async def _orb_animate(self, token: int) -> None:
+        """Shrink the banner into the orb, play it, then fly to the bar."""
+        orb = self.query_one("#orb", Orb)
+        shield = self.query_one("#echo-shield", Static)
+        status_bar = self.query_one("#status-bar", StatusBar)
+        start_x, start_y = self._orb_start_center
+        full_scale = self._orb_full_scale
+        cols, rows = self._orb_canvas
+        mode = normalize_orb_mode(self._orb_animation)
+        end_scale = full_scale * ORB_FLY_END_SCALE
+        progress = 0.0
+        try:
+            # 1. Banner pixels visibly shrink towards their centre and
+            #    become the first frame of the chosen orb animation.
+            rule = self._orb_token
+            start_time = monotonic()
+            # Make sure the initial frame (progress 0) is painted before
+            # moving on to the first shrink shape.
+            await self.wait_for_refresh()
+            if token != self._orb_token or token != rule:
+                return
+            for step in range(1, ORB_SHRINK_STEPS + 1):
+                target_time = (
+                    start_time
+                    + ORB_SHRINK_DURATION
+                    * step
+                    / ORB_SHRINK_STEPS
+                )
+                delay = target_time - monotonic()
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                if token != self._orb_token or token != rule:
+                    return
+                if step < ORB_SHRINK_STEPS:
+                    orb.set_shrink_progress(step / ORB_SHRINK_STEPS)
+                else:
+                    orb.show(mode, full_scale, cols, rows)
+                    self._place_orb_center(
+                        orb, start_x, start_y, cols, rows
+                    )
+                # Advance one shape per painted frame even when redraws are
+                # slower than the nominal 50ms step interval.
+                await self.wait_for_refresh()
+                if token != self._orb_token or token != rule:
+                    return
+
+            # 2. Play the chosen animation at full size.  The runtime value
+            # comes from /customize; the module constant remains the default
+            # (and lets tests override the default without touching settings).
+            play_duration = (
+                ORB_PLAY_DURATION
+                if ORB_PLAY_DURATION != DEFAULT_ORB_DURATION
+                else self._orb_duration
             )
+            play_start = monotonic()
+            remaining = play_duration - (monotonic() - play_start)
+            if remaining > 0:
+                # The orb repaints itself on its frame timer; sleeping in
+                # one shot avoids waking the event loop every 50ms.
+                await asyncio.sleep(remaining)
+            if token != self._orb_token or token != rule:
+                return
+
+            # 3. Fly into the centre of the status bar while shrinking.
+            flight_start = monotonic()
+            while True:
+                elapsed = monotonic() - flight_start
+                progress = min(1.0, elapsed / ORB_FLY_DURATION)
+                eased = progress * progress * (3.0 - 2.0 * progress)
+                origin = self.content_region
+                target_x = origin.x + origin.width / 2.0
+                target_y = origin.y + STATUS_BAR_HEIGHT / 2.0
+                x = start_x + (target_x - start_x) * eased
+                y = start_y + (target_y - start_y) * eased
+                scale = full_scale + (end_scale - full_scale) * eased
+                orb.set_pixel_scale(scale)
+                self._place_orb_center(orb, x, y, cols, rows)
+                if progress >= 1.0:
+                    orb.hide()
+                    orb.offset = Offset(0, 0)
+                    shield.display = False
+                    status_bar.set_reveal("full")
+                    break
+                await asyncio.sleep(ORB_STEP_INTERVAL)
+        except asyncio.CancelledError:
+            raise
+        finally:
+            if token == self._orb_token:
+                self._orb_task = None
+                orb.hide()
+                orb.offset = Offset(0, 0)
+                shield.display = False
+
+    def _stop_orb_task(self, snap: bool = False) -> None:
+        """Stop the orb animation, hiding the orb and echo shield."""
+        self._orb_token += 1
+        task = self._orb_task
+        self._orb_task = None
+        if task is not None and not task.done():
+            task.cancel()
+        try:
+            orb = self.query_one("#orb", Orb)
+        except NoMatches:
+            return
+        orb.hide()
+        orb.offset = Offset(0, 0)
+        try:
+            self.query_one("#echo-shield", Static).display = False
+        except NoMatches:
+            pass
+        if snap:
+            try:
+                self.query_one("#status-bar", StatusBar).set_reveal("full")
+            except NoMatches:
+                pass
+
+    # ------------------------------------------------------------------
+    # Status-bar clock
+
+    def _start_clock(self) -> None:
+        """Show the clock at once and refresh it once a second."""
+        self._stop_clock()
+        try:
+            status_bar = self.query_one("#status-bar", StatusBar)
+        except NoMatches:
+            return
+        status_bar.set_clock(format_clock())
+        self._clock_timer = self.set_interval(
+            CLOCK_REFRESH_SECONDS, self._tick_clock
+        )
+
+    def _tick_clock(self) -> None:
+        try:
+            self.query_one("#status-bar", StatusBar).set_clock(format_clock())
+        except NoMatches:
+            pass
+
+    def _stop_clock(self) -> None:
+        if self._clock_timer is not None:
+            self._clock_timer.stop()
+            self._clock_timer = None
+
+    # ------------------------------------------------------------------
+    # Screen lifecycle: /bash and full-screen programs cover us.
+
+    def _on_screen_suspend(self, event: ScreenSuspend) -> None:
+        """Another screen is covering us: pause clock, finish the orb."""
+        self._stop_clock()
+        self._stop_orb_task(snap=True)
+
+    def _on_screen_resume(self, event: ScreenResume) -> None:
+        """We are the top screen again: restart the clock if not home."""
+        super()._on_screen_resume(event)
+        if not self._is_home:
+            self._start_clock()
 
     @staticmethod
     def _slash_name(raw: str) -> str | None:
@@ -261,6 +776,7 @@ class MainScreen(Screen):
         self._router.clear_session()
         self.query_one("#activity-spinner", ActivitySpinner).reset()
         self.query_one("#output", OutputLog).clear()
+        self._stop_orb_task()
         self._show_home()
 
     def _save_default_messenger(self, value: str) -> str | None:
@@ -276,6 +792,19 @@ class MainScreen(Screen):
         spinner.preview_once()
         return error
 
+    def _save_orb_animation(self, mode: str) -> str | None:
+        mode = normalize_orb_mode(mode)
+        self._orb_animation = mode
+        try:
+            self.query_one("#orb", Orb).set_mode(mode)
+        except NoMatches:
+            pass
+        return save_orb_animation(mode)
+
+    def _save_orb_duration(self, seconds: float) -> str | None:
+        self._orb_duration = normalize_orb_duration(seconds)
+        return save_orb_duration(self._orb_duration)
+
     def _preview_spinner_speed(self, level: int) -> None:
         spinner = self.query_one("#activity-spinner", ActivitySpinner)
         spinner.set_speed_level(level)
@@ -285,12 +814,26 @@ class MainScreen(Screen):
         spinner = self.query_one("#activity-spinner", ActivitySpinner)
         spinner.set_speed_level(level)
 
+    def _orb_preview_rows(self) -> int:
+        mode = self._slash.orb_preview_mode
+        if mode is None:
+            return 0
+        height = self.size.height or self.app.size.height or 20
+        # Keep the menu preview line plus at least two list rows.
+        reserved = 6 if self._is_home else 8
+        available = height - reserved - 2
+        if available <= 0:
+            return 0
+        _scale, _cols, target_rows = self._orb_geometry_for_screen(mode)
+        return max(1, min(target_rows, available))
+
     def _slash_max_list_rows(self) -> int:
         height = self.size.height or self.app.size.height or 20
         # Keep the 3-row input bar, 2-row key hints, and 1-row preview.
         # On the output screen the log keeps at least one visible row.
-        reserved = 6 if self._is_home else 7
-        return max(1, min(14, height - reserved))
+        reserved = 6 if self._is_home else 8
+        preview_rows = self._orb_preview_rows()
+        return max(1, min(14, height - reserved - preview_rows))
 
     def _messenger_max_list_rows(self) -> int:
         return self._slash_max_list_rows()
@@ -301,6 +844,12 @@ class MainScreen(Screen):
             menu.hide()
             self.remove_class("messenger-open")
             return
+        if (
+            self._is_home
+            and not self.has_class("messenger-open")
+            and not self.has_class("slash-open")
+        ):
+            self._remember_home_center()
         self.add_class("messenger-open")
         menu.update_view(
             self._messenger.rows,
@@ -345,12 +894,22 @@ class MainScreen(Screen):
             menu.hide()
             self.remove_class("slash-open")
             return
+        if (
+            self._is_home
+            and not self.has_class("slash-open")
+            and not self.has_class("messenger-open")
+        ):
+            self._remember_home_center()
         self.add_class("slash-open")
         menu.update_view(
             self._slash.rows,
             self._slash.highlighted,
             self._slash.preview_text,
             self._slash_max_list_rows(),
+            self._slash.orb_preview_mode,
+            self._orb_preview_rows(),
+            self._orb_duration if self._slash.node == "orb-duration" else None,
+            self._save_orb_duration if self._slash.node == "orb-duration" else None,
         )
 
     def _sync_slash_menu_highlight(self) -> None:
@@ -359,6 +918,10 @@ class MainScreen(Screen):
         menu.update_highlight(
             self._slash.highlighted,
             self._slash.preview_text,
+            self._slash.orb_preview_mode,
+            self._orb_preview_rows(),
+            self._orb_duration if self._slash.node == "orb-duration" else None,
+            self._save_orb_duration if self._slash.node == "orb-duration" else None,
         )
 
     def _ensure_menu_input_context(self) -> None:
@@ -406,6 +969,30 @@ class MainScreen(Screen):
             # Only the highlight/scroll changed; do not rebuild the list.
             self._sync_slash_menu_highlight()
         return moved
+
+    def slash_menu_left(self) -> bool:
+        """Move the orb duration slider to the previous stop when active."""
+        if not self._slash.active or self._slash.node != "orb-duration":
+            return False
+        try:
+            slider = self.query_one("#slash-menu-orb-duration-slider", OrbDurationSlider)
+        except NoMatches:
+            return False
+        slider.move_previous()
+        self._sync_slash_menu_highlight()
+        return True
+
+    def slash_menu_right(self) -> bool:
+        """Move the orb duration slider to the next stop when active."""
+        if not self._slash.active or self._slash.node != "orb-duration":
+            return False
+        try:
+            slider = self.query_one("#slash-menu-orb-duration-slider", OrbDurationSlider)
+        except NoMatches:
+            return False
+        slider.move_next()
+        self._sync_slash_menu_highlight()
+        return True
 
     def slash_escape(self) -> bool:
         if self._messenger.active:
@@ -569,6 +1156,11 @@ class MainScreen(Screen):
         slash_name = self._slash_name(raw)
         if slash_name == "bash":
             # Only a typed /bash gets here; the parser never sees it.
+            # Finish the orb and clock synchronously so the main screen is
+            # already settled when the new screen becomes app.screen.
+            self._stop_slide()
+            self._stop_clock()
+            self._stop_orb_task(snap=True)
             self.app.push_screen(
                 BashScreen(self._bash_history, self._spinner_speed)
             )
@@ -585,7 +1177,7 @@ class MainScreen(Screen):
             self._sync_slash_menu()
             return
         if self._is_home:
-            self._begin_leaving_home()
+            self._begin_leaving_home(raw)
         else:
             self._show_output()
         self._submit_seq += 1
