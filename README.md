@@ -2,13 +2,15 @@
 
 A FOSS phone assistant — fresh start.
 
-## v0.6 Features
+## v0.7 Features
 - Notifications: `notifications` lists the phone's notifications (app, title, content, when; never logged or saved)
-- The "/" menu: interactive slash menu (`/help`, `/clear`, `/debug`, `/customize`, `/exit`) with filtering, submenus, and swipe scrolling
-- /customize: customize the app, including spinner animation speed (1–10) and default messenger (Ask every time or SMS), saved between runs
+- The "/" menu: interactive slash menu (`/help`, `/clear`, `/debug`, `/customize`, `/bash`, `/exit`) with filtering, submenus, and swipe scrolling
+- /customize: customize the app, including spinner animation speed (1–10), orb animation (10 modes with live preview), orb play duration (0.1, 0.3, 0.5, 1, 2, 3 or 5 seconds, default 1s), and default messenger (Ask every time or SMS), saved in `settings.json` between runs
 - /debug: toggle debug mode to show the raw request envelope
 - Activity spinner in the input bar while commands run, with adjustable speed
-- Input bar slides down on the first command; key hints follow
+- Status bar: fixed one-row top bar with a live `HH.MM` clock and centred JARVIS-FOSS wordmark, revealed after the home transition and hidden on the home screen
+- Orb transition: the JARVIS-FOSS banner pixels shrink into a half-block orb, the chosen orb animation plays where the banner was, then the orb flies into the status bar while the input bar slides down and the key hints follow
+- /bash: persistent bash shell with command history and working-directory header; preserves ANSI colours (16, 256 and 24-bit true colour) and text styles; full-screen programs suspend Jarvis, take over the real terminal, and return to `/bash` when they exit; nested Jarvis is blocked (`jarvis` inside `/bash` prints "already running. Type exit to go back."); Ctrl+C interrupts, Ctrl+D returns home
 - Contacts search (`contacts <name>`, natural phrases) and "not" negation: "can you please not turn off wifi" replies "Okay, doing nothing."; text inside `say`, `toast` and `clip` payloads is left untouched
 - Phone calls: `call <name>`, `phone <name>`, `ring <name>`, and `call <number>`; case-insensitive contact lookup (exact names win), numbered choice for multiple matches, and a `Call <name> (<number>)?` confirmation that dials only on `yes` or `y`; negation and call-state questions do nothing
 - SMS: `sms <name|number> [message]`, `text ...`, or `send sms to ...` (e.g. `sms <name> that i will be late`); drops a leading `that`/`saying`, asks `What should I say?` when no message is given, asks `Send SMS to <name> (<number>) saying "..."?` and sends only on `yes` or `y`; hands the message to `termux-sms-send` via stdin (SMS delivery is not confirmed), then says `SMS to <name> handed to phone. Check Messages.` and posts a notification; negation and message questions do nothing
