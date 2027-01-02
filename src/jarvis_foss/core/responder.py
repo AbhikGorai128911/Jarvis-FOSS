@@ -24,6 +24,7 @@ FOLLOWUP_MESSAGES = {
 }
 
 FUZZY_CONFIRMATION_TEMPLATE = "Did you mean: {command}?"
+MODEL_CONFIRMATION_TEMPLATE = "{command}? (y/n)"
 CANCELLED_MESSAGE = "Cancelled."
 SMS_MESSAGE_PROMPT = "What should I say?"
 WHATSAPP_UNAVAILABLE = "WhatsApp isn't available yet. It needs internet."
@@ -37,6 +38,85 @@ def followup_prompt(kind: str) -> str:
 def format_fuzzy_confirmation(command: str) -> str:
     """Return the confirmation question for a typo-corrected command."""
     return FUZZY_CONFIRMATION_TEMPLATE.format(command=command)
+
+
+def format_model_confirmation(command: str) -> str:
+    """Return the yes/no confirmation for a local-model action."""
+    return MODEL_CONFIRMATION_TEMPLATE.format(command=command)
+
+
+def _on_off(value: Any) -> str:
+    return "on" if bool(value) else "off"
+
+
+def _int_value(value: Any, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def describe_model_action(intent: str, args: dict[str, Any] | None) -> str:
+    """Describe a validated local-model action in plain user-facing words."""
+    data = args if isinstance(args, dict) else {}
+    if intent == "torch.set":
+        return f"Turn the torch {_on_off(data.get('enabled'))}"
+    if intent == "clipboard.set":
+        text = str(data.get("text", "")).strip()
+        if text:
+            return f'Copy "{text}" to the clipboard'
+        return "Set the clipboard"
+    if intent == "volume.set":
+        stream = str(data.get("stream", "volume"))
+        return f"Set {stream} volume to {_int_value(data.get('level'))}"
+    if intent == "brightness.set":
+        return f"Set brightness to {_int_value(data.get('level'))}"
+    if intent == "vibrate":
+        seconds = _int_value(data.get("seconds", 1), 1)
+        unit = "second" if seconds == 1 else "seconds"
+        return f"Vibrate for {seconds} {unit}"
+    if intent == "toast.show":
+        return f"Show toast: {str(data.get('text', '')).strip()}"
+    if intent == "notification.show":
+        return f"Show notification: {str(data.get('text', '')).strip()}"
+    if intent == "speech.say":
+        return f"Speak: {str(data.get('text', '')).strip()}"
+    if intent == "speech.listen":
+        return "Start listening for speech"
+    if intent == "photo.take":
+        camera = str(data.get("camera", "back"))
+        return f"Take a photo with the {camera} camera"
+    if intent == "record.start":
+        return "Start recording audio"
+    if intent == "record.stop":
+        return "Stop recording audio"
+    if intent == "media.play":
+        return f"Play {str(data.get('path', '')).strip()}"
+    if intent == "media.pause":
+        return "Pause media"
+    if intent == "media.resume":
+        return "Resume media"
+    if intent == "media.stop":
+        return "Stop media"
+    if intent == "file.share":
+        return f"Share {str(data.get('path', '')).strip()}"
+    if intent == "file.open":
+        return f"Open {str(data.get('path', '')).strip()}"
+    if intent == "file.scan":
+        return f"Scan {str(data.get('path', '')).strip()}"
+    if intent == "file.pick":
+        name = str(data.get("name", "")).strip()
+        return f"Pick file {name}" if name else "Pick a file"
+    if intent == "dialog.ask":
+        return f"Show dialog: {str(data.get('question', '')).strip()}"
+    if intent == "wake.set":
+        return f"Turn the wake lock {_on_off(data.get('enabled'))}"
+    if intent == "wifi.set":
+        return f"Turn Wi-Fi {_on_off(data.get('enabled'))}"
+    if intent == "fingerprint.auth":
+        return "Verify your fingerprint"
+    fallback = intent.replace(".", " ").replace("_", " ").strip()
+    return f"Run {fallback}" if fallback else "Run command"
 
 
 def format_cancelled() -> str:
@@ -916,11 +996,14 @@ __all__ = [
     "CANCELLED_MESSAGE",
     "FOLLOWUP_MESSAGES",
     "FUZZY_CONFIRMATION_TEMPLATE",
+    "MODEL_CONFIRMATION_TEMPLATE",
     "SMS_MESSAGE_PROMPT",
     "WHATSAPP_UNAVAILABLE",
+    "describe_model_action",
     "followup_prompt",
     "format_cancelled",
     "format_fuzzy_confirmation",
+    "format_model_confirmation",
     "format_sms_sent",
     "format_parse_error",
     "format_platform_error",

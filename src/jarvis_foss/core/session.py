@@ -43,6 +43,14 @@ class FuzzyConfirmation:
 
 
 @dataclass
+class ModelConfirmation:
+    """A local-model suggested changing command waiting for yes/y."""
+
+    request: Request
+    label: str = ""
+
+
+@dataclass
 class ContactConfirmation:
     """A resolved contact action waiting for "yes"/"y" confirmation.
 
@@ -86,6 +94,7 @@ class ConversationSession:
     def __init__(self) -> None:
         self.followup: FollowUp | None = None
         self.confirmation: FuzzyConfirmation | None = None
+        self.model_confirmation: ModelConfirmation | None = None
         self.contact_confirmation: ContactConfirmation | None = None
         self.contact_choices: ContactChoices | None = None
         self.sms_draft: SmsDraft | None = None
@@ -96,6 +105,7 @@ class ConversationSession:
         return (
             self.followup is not None
             or self.confirmation is not None
+            or self.model_confirmation is not None
             or self.contact_confirmation is not None
             or self.contact_choices is not None
             or self.sms_draft is not None
@@ -105,6 +115,7 @@ class ConversationSession:
     def clear(self) -> None:
         self.followup = None
         self.confirmation = None
+        self.model_confirmation = None
         self.contact_confirmation = None
         self.contact_choices = None
         self.sms_draft = None
@@ -124,6 +135,13 @@ class ConversationSession:
     ) -> FuzzyConfirmation:
         self.clear()
         self.confirmation = confirmation
+        return confirmation
+
+    def set_model_confirmation(
+        self, confirmation: ModelConfirmation
+    ) -> ModelConfirmation:
+        self.clear()
+        self.model_confirmation = confirmation
         return confirmation
 
     def set_contact_confirmation(
@@ -334,6 +352,7 @@ __all__ = [
     "FollowUp",
     "FuzzyConfirmation",
     "MessengerPrompt",
+    "ModelConfirmation",
     "SmsDraft",
     "Session",
     "classify_followup",

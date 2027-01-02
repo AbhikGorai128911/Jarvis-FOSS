@@ -1385,6 +1385,18 @@ PATTERNS = (
             {"kind": "synonym", "phrases": MEDIA_OBJECTS},
         ),
     },
+    {
+        "rule": "media.smart.resume_pick_back_up",
+        "intent": "media.resume",
+        "elements": (
+            {"kind": "literal", "word": "pick"},
+            {"kind": "literal", "word": "back"},
+            {"kind": "literal", "word": "up"},
+            {"kind": "optional", "words": ("with",)},
+            {"kind": "optional", "words": GENERAL_ARTICLES},
+            {"kind": "synonym", "phrases": MEDIA_OBJECTS},
+        ),
+    },
     # --- media.stop ---
     {
         "rule": "media.smart.stop",

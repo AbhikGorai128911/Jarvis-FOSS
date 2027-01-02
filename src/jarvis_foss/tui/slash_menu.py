@@ -32,6 +32,10 @@ from jarvis_foss.tui.slash_menu_data import (
     CUSTOMIZE_TITLE,
     DEFAULT_MESSENGER_ENTRY_LABEL,
     DEFAULT_MESSENGER_SUBMENU_TITLE,
+    LOCAL_MODEL_ENTRY_LABEL,
+    LOCAL_MODEL_OFF_LABEL,
+    LOCAL_MODEL_ON_LABEL,
+    LOCAL_MODEL_SUBMENU_TITLE,
     MESSENGER_ASK_LABEL,
     MESSENGER_SMS_LABEL,
     MESSENGER_WHATSAPP_LABEL,
@@ -86,6 +90,8 @@ class SlashMenuController:
         save_orb: Callable[[str], str | None] | None = None,
         get_saved_orb_duration: Callable[[], float] | None = None,
         save_orb_duration: Callable[[float], str | None] | None = None,
+        get_saved_local_model: Callable[[], bool] | None = None,
+        save_local_model: Callable[[bool], str | None] | None = None,
     ) -> None:
         self._get_saved_speed = get_saved_speed
         self._save_speed = save_speed
@@ -101,6 +107,10 @@ class SlashMenuController:
             get_saved_orb_duration or (lambda: DEFAULT_ORB_DURATION)
         )
         self._save_orb_duration = save_orb_duration or (lambda _value: None)
+        self._get_saved_local_model = (
+            get_saved_local_model or (lambda: False)
+        )
+        self._save_local_model = save_local_model or (lambda _value: None)
         self._stack: list[str] = []
         self._query = ""
         self._rows: list[MenuRow] = []
@@ -248,6 +258,16 @@ class SlashMenuController:
                     "messenger",
                 ),
                 self._row(
+                    "customize-local-model",
+                    "customize",
+                    LOCAL_MODEL_ENTRY_LABEL,
+                    LOCAL_MODEL_ON_LABEL
+                    if self._get_saved_local_model()
+                    else LOCAL_MODEL_OFF_LABEL,
+                    "Off or On",
+                    "local-model",
+                ),
+                self._row(
                     "customize-orb-duration",
                     "customize",
                     ORB_DURATION_ENTRY_LABEL,
@@ -281,6 +301,26 @@ class SlashMenuController:
                     MESSENGER_WHATSAPP_LABEL,
                     payload="whatsapp",
                     selectable=False,
+                ),
+            ]
+
+        if node == "local-model":
+            saved_local_model = bool(self._get_saved_local_model())
+            return [
+                self._back_row(LOCAL_MODEL_SUBMENU_TITLE),
+                self._row(
+                    "local-model-off",
+                    "local-model",
+                    LOCAL_MODEL_OFF_LABEL,
+                    payload=False,
+                    current=not saved_local_model,
+                ),
+                self._row(
+                    "local-model-on",
+                    "local-model",
+                    LOCAL_MODEL_ON_LABEL,
+                    payload=True,
+                    current=saved_local_model,
                 ),
             ]
 
@@ -498,6 +538,19 @@ class SlashMenuController:
             return SelectResult(True)
 
         if row.kind == "customize":
+            if row.payload == "local-model":
+                self._stack.append("local-model")
+                self._status = None
+                saved_local_model = bool(self._get_saved_local_model())
+                self._rebuild(
+                    preferred_key=(
+                        "local-model-on"
+                        if saved_local_model
+                        else "local-model-off"
+                    ),
+                    prefer_non_back=True,
+                )
+                return SelectResult(True)
             if row.payload == "messenger":
                 self._stack.append("messenger")
                 self._status = None
@@ -534,6 +587,14 @@ class SlashMenuController:
             preferred = (
                 "messenger-sms" if value == "sms" else "messenger-ask"
             )
+            self._rebuild_for_current(preferred_key=preferred)
+            return SelectResult(True)
+
+        if row.kind == "local-model":
+            value = bool(row.payload)
+            error = self._save_local_model(value)
+            self._status = error
+            preferred = "local-model-on" if value else "local-model-off"
             self._rebuild_for_current(preferred_key=preferred)
             return SelectResult(True)
 
@@ -644,9 +705,14 @@ def render_row(row: MenuRow) -> Text:
         label_style = PALETTE["muted"]
     elif row.kind in ("app", "back", "messenger"):
         label_style = f"bold {PALETTE['accent']}"
-    elif row.kind in ("speed", "orb") and row.current:
+    elif row.kind in ("speed", "orb", "local-model") and row.current:
         label_style = f"bold {PALETTE['accent']}"
-    elif row.kind in ("customize", "spinner", "orb-duration"):
+    elif row.kind in (
+        "customize",
+        "spinner",
+        "orb-duration",
+        "local-model",
+    ):
         label_style = f"bold {PALETTE['text']}"
     else:
         label_style = PALETTE["text"]

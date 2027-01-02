@@ -16,6 +16,7 @@ from textual.widgets import Input
 from jarvis_foss.tui.app import JarvisApp
 from jarvis_foss.tui.orb import orb_preferred_scale
 from jarvis_foss.tui.settings import (
+    DEFAULT_LOCAL_MODEL,
     DEFAULT_ORB_ANIMATION,
     DEFAULT_ORB_DURATION,
     DEFAULT_SPINNER_SPEED,
@@ -146,12 +147,14 @@ class TestSettings(TempConfigMixin, unittest.TestCase):
         self.assertEqual(load_spinner_speed(), DEFAULT_SPINNER_SPEED)
         self.assertEqual(load_orb_animation(), DEFAULT_ORB_ANIMATION)
         self.assertEqual(load_orb_duration(), DEFAULT_ORB_DURATION)
+        self.assertFalse(DEFAULT_LOCAL_MODEL)
         self.assertEqual(
             load_settings(),
             {
                 "spinner_speed": DEFAULT_SPINNER_SPEED,
                 "orb_animation": "Breathe",
                 "orb_duration": DEFAULT_ORB_DURATION,
+                "local_model": False,
             },
         )
 

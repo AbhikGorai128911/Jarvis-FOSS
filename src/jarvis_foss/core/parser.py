@@ -178,6 +178,47 @@ def _looks_like_natural_pick(args: tuple[str, ...]) -> bool:
     return False
 
 
+def _looks_like_pick_back_up(args: tuple[str, ...]) -> bool:
+    lowered = [arg.lower() for arg in args]
+    return len(lowered) >= 3 and lowered[:3] == ["back", "up", "with"]
+
+
+def _parse_file_picker_request(tokens: list[str]) -> bool:
+    """Return True for natural "open the file picker ..." requests."""
+    if not tokens or tokens[0] not in ("open", "show", "launch", "bring"):
+        return False
+    for index in range(1, len(tokens) - 1):
+        if tokens[index] == "file" and tokens[index + 1] in (
+            "picker",
+            "chooser",
+        ):
+            return True
+    return "picker" in tokens and any(
+        token in tokens for token in ("select", "choose", "pick")
+    )
+
+
+def _is_calendar_reminder_request(tokens: list[str]) -> bool:
+    """Reminder/calendar phrasing is not a file-scan command."""
+    calendar_words = {
+        "calendar",
+        "calendars",
+        "calender",
+        "calenders",
+        "appointment",
+        "appointments",
+    }
+    reminder_words = {"reminder", "reminders", "remind"}
+    if any(token in reminder_words for token in tokens):
+        return True
+    if any(token in calendar_words for token in tokens) and any(
+        token in ("add", "create", "set", "make", "schedule", "new")
+        for token in tokens
+    ):
+        return True
+    return False
+
+
 def _strip_outer_quote_pair(value: str) -> str:
     if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
         return value[1:-1]
@@ -723,6 +764,23 @@ def _sms_header_end(tokens: list[str]) -> int | None:
         if index < len(tokens) and tokens[index] == "to":
             index += 1
         return index
+    if tokens[0] == "open":
+        index = 1
+        if index < len(tokens) and tokens[index] in ("a", "an", "the"):
+            index += 1
+        if index >= len(tokens) or tokens[index] not in ("sms", "text"):
+            return None
+        index += 1
+        if index < len(tokens) and tokens[index] in (
+            "message",
+            "messages",
+        ):
+            index += 1
+        elif index < len(tokens) and tokens[index] != "to":
+            return None
+        if index < len(tokens) and tokens[index] == "to":
+            index += 1
+        return index
     return None
 
 
@@ -1201,6 +1259,8 @@ def _parse_command(
         return sms_request
     if _is_location_share(tokens):
         raise ParseError("noop", {"kind": "noop"})
+    if _parse_file_picker_request(tokens):
+        return _smart_request("file.pick", {}, "file.pick", text)
 
     # FLOW: exact parser first, unchanged.
     try:
@@ -1213,6 +1273,8 @@ def _parse_command(
             in ("camera_usage", "audio_usage")
             and tokens in (["camera"], ["audio"])
         ):
+            raise original_error
+        if _is_calendar_reminder_request(tokens):
             raise original_error
         # Only if it raises ParseError, try the smart parser.
         if original_error.context.get("kind") != "play_reserved":
@@ -1569,7 +1631,7 @@ def _exact_parse(text: str) -> Request:
     if name == "pick":
         if len(args) == 0:
             return _request("file.pick", {}, "file.pick", text)
-        if _looks_like_natural_pick(args):
+        if _looks_like_natural_pick(args) or _looks_like_pick_back_up(args):
             raise ParseError("missing_argument", {"kind": "pick_usage"})
         full_name = _strip_outer_quote_pair(" ".join(args))
         if not full_name.strip():

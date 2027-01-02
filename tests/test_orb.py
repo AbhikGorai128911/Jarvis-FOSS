@@ -27,7 +27,11 @@ from jarvis_foss.tui.orb import (
     render_orb_grid,
     render_px,
 )
-from jarvis_foss.tui.widgets import ORB_FRAME_INTERVAL, Orb
+from jarvis_foss.tui.widgets import (
+    ORB_FRAME_INTERVAL,
+    ORB_THINKING_FRAME_INTERVAL,
+    Orb,
+)
 from tests.fake_platform import FakePlatform
 
 
@@ -225,10 +229,14 @@ class TestOrbRendering(unittest.TestCase):
     def test_orb_widget_draws_only_while_visible_at_20_fps_max(self):
         self.assertGreaterEqual(ORB_FRAME_INTERVAL, 0.05)
         self.assertLessEqual(ORB_FRAME_INTERVAL, 0.1)
+        self.assertGreaterEqual(ORB_THINKING_FRAME_INTERVAL, 1.0 / 8.0)
         orb = Orb()
         self.assertEqual(orb.mode, "Breathe")
         self.assertFalse(orb.display)
         self.assertFalse(orb.is_animating)
+        self.assertEqual(orb.frame_interval, ORB_FRAME_INTERVAL)
+        orb.set_frame_interval(ORB_THINKING_FRAME_INTERVAL)
+        self.assertEqual(orb.frame_interval, ORB_THINKING_FRAME_INTERVAL)
 
 
 class TestOrbHeadless(unittest.IsolatedAsyncioTestCase):

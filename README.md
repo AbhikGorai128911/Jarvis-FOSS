@@ -2,6 +2,10 @@
 
 A FOSS phone assistant — fresh start.
 
+## v0.8 Features
+- Optional local model fallback: an opt-in FunctionGemma 270M GGUF model (`~/.local/share/jarvis/models/jarvis-q8_0.gguf`) run by offline `llama-server` on `127.0.0.1`, consulted only after the deterministic parser fails. It is off by default (`/customize` -> Local model), starts on demand, stops when idle and on exit, validates every call against the registry/grounding rules, executes read-only intents directly, and asks y/n before changing commands. Missing model files are reported clearly; Jarvis never downloads the model.
+- Parser fixes: "pick back up with the music" resumes media, "open the file picker so I can select screenshot" opens the file picker, "open a text message to Dad" starts an SMS to Dad, and calendar/reminder requests fail safely instead of matching unrelated commands.
+
 ## v0.7 Features
 - Notifications: `notifications` lists the phone's notifications (app, title, content, when; never logged or saved)
 - The "/" menu: interactive slash menu (`/help`, `/clear`, `/debug`, `/customize`, `/bash`, `/exit`) with filtering, submenus, and swipe scrolling

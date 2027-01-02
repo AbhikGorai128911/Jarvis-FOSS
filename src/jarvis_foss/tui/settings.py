@@ -17,6 +17,9 @@ DEFAULT_MESSENGER = "ask"
 MESSENGER_ASK = "ask"
 MESSENGER_SMS = "sms"
 
+#: Local FunctionGemma fallback (off by default, never downloaded).
+DEFAULT_LOCAL_MODEL = False
+
 MIN_SPINNER_SPEED = 1
 MAX_SPINNER_SPEED = 10
 
@@ -77,6 +80,11 @@ def normalize_default_messenger(value: Any) -> str:
     return MESSENGER_ASK
 
 
+def normalize_local_model(value: Any) -> bool:
+    """Return a strict boolean for the local-model setting."""
+    return value is True
+
+
 def normalize_orb_duration(value: Any) -> float:
     """Return a valid orb duration stop, falling back to 1s."""
     if isinstance(value, bool):
@@ -105,12 +113,14 @@ def load_settings() -> dict[str, Any]:
             "spinner_speed": DEFAULT_SPINNER_SPEED,
             "orb_animation": DEFAULT_ORB_ANIMATION,
             "orb_duration": DEFAULT_ORB_DURATION,
+            "local_model": DEFAULT_LOCAL_MODEL,
         }
     if not isinstance(data, dict):
         return {
             "spinner_speed": DEFAULT_SPINNER_SPEED,
             "orb_animation": DEFAULT_ORB_ANIMATION,
             "orb_duration": DEFAULT_ORB_DURATION,
+            "local_model": DEFAULT_LOCAL_MODEL,
         }
     settings = dict(data)
     settings["spinner_speed"] = normalize_spinner_speed(
@@ -121,6 +131,9 @@ def load_settings() -> dict[str, Any]:
     )
     settings["orb_duration"] = normalize_orb_duration(
         settings.get("orb_duration")
+    )
+    settings["local_model"] = normalize_local_model(
+        settings.get("local_model")
     )
     if "default_messenger" in settings:
         settings["default_messenger"] = normalize_default_messenger(
@@ -134,6 +147,11 @@ def load_default_messenger() -> str:
     return normalize_default_messenger(
         load_settings().get("default_messenger")
     )
+
+
+def load_local_model() -> bool:
+    """Return the saved local-model toggle (off if unset or invalid)."""
+    return normalize_local_model(load_settings().get("local_model"))
 
 
 def load_orb_animation() -> str:
@@ -172,6 +190,13 @@ def load_spinner_speed() -> int:
     return int(load_settings()["spinner_speed"])
 
 
+def save_local_model(value: bool) -> str | None:
+    """Save the local-model toggle without losing other settings."""
+    settings = load_settings()
+    settings["local_model"] = normalize_local_model(value)
+    return _save_settings(settings)
+
+
 def save_orb_animation(mode: str) -> str | None:
     """Save the orb animation without losing other settings."""
     normalized = normalize_orb_mode(mode)
@@ -200,6 +225,7 @@ def save_spinner_speed(level: int) -> str | None:
 
 
 __all__ = [
+    "DEFAULT_LOCAL_MODEL",
     "DEFAULT_MESSENGER",
     "DEFAULT_ORB_ANIMATION",
     "DEFAULT_ORB_DURATION",
@@ -211,15 +237,18 @@ __all__ = [
     "ORB_DURATION_STOPS",
     "SPINNER_SPEED_SECONDS",
     "load_default_messenger",
+    "load_local_model",
     "load_orb_animation",
     "load_orb_duration",
     "load_settings",
     "load_spinner_speed",
     "normalize_default_messenger",
+    "normalize_local_model",
     "normalize_orb_animation",
     "normalize_orb_duration",
     "normalize_spinner_speed",
     "save_default_messenger",
+    "save_local_model",
     "save_orb_animation",
     "save_orb_duration",
     "save_spinner_speed",

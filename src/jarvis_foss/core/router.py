@@ -27,6 +27,14 @@ from jarvis_foss.core.envelope import (
     Response,
     next_request_id,
 )
+from jarvis_foss.core.local_model import (
+    READ_ONLY_INTENTS,
+    LocalModelClient,
+    LocalModelError,
+    ModelCall,
+    is_negated_request,
+    validate_model_call,
+)
 from jarvis_foss.core.nlu.fuzzy import correct_typos
 from jarvis_foss.core.parser import (
     ParseError,
@@ -42,9 +50,11 @@ from jarvis_foss.core.responder import (
     build_platform_error,
     build_unexpected_error,
     build_volume_max_error,
+    describe_model_action,
     followup_prompt,
     format_cancelled,
     format_fuzzy_confirmation,
+    format_model_confirmation,
     format_sms_sent,
 )
 from jarvis_foss.core.session import (
@@ -53,6 +63,7 @@ from jarvis_foss.core.session import (
     ConversationSession,
     FuzzyConfirmation,
     MessengerPrompt,
+    ModelConfirmation,
     SmsDraft,
     classify_followup,
     is_cancel,
@@ -176,17 +187,39 @@ def _resolve_relative_level(
     return max_volume
 
 
+#: Intents whose dispatch already asks for its own yes/y confirmation.
+_MODEL_BUILTIN_CONFIRMED_INTENTS = frozenset(
+    {
+        "call.request",
+        "sms.request",
+        "message.request",
+        "whatsapp.request",
+    }
+)
+
+
 class CommandRouter:
     """Routes validated Request envelopes to the active Platform."""
 
     def __init__(
-        self, platform: Platform, default_messenger: str = "ask"
+        self,
+        platform: Platform,
+        default_messenger: str = "ask",
+        *,
+        local_model_enabled: bool = False,
+        local_model_client: Any | None = None,
     ) -> None:
         self._platform = platform
         self._session = ConversationSession()
         self._last_request: Request | None = None
         self._default_messenger = "ask"
         self.default_messenger = default_messenger
+        self._local_model_enabled = bool(local_model_enabled)
+        self._local_model_client = local_model_client
+        self._model_start_callback: Any | None = None
+        self._model_end_callback: Any | None = None
+        self._last_model_load_seconds: float | None = None
+        self._last_model_request_seconds: float | None = None
 
     @property
     def default_messenger(self) -> str:
@@ -200,6 +233,74 @@ class CommandRouter:
         self.default_messenger = value
 
     @property
+    def local_model_enabled(self) -> bool:
+        return self._local_model_enabled
+
+    @local_model_enabled.setter
+    def local_model_enabled(self, value: bool) -> None:
+        self._local_model_enabled = bool(value)
+
+    def set_local_model_enabled(self, value: bool) -> None:
+        self.local_model_enabled = value
+
+    @property
+    def local_model_client(self) -> Any | None:
+        return self._local_model_client
+
+    @local_model_client.setter
+    def local_model_client(self, client: Any | None) -> None:
+        self._local_model_client = client
+
+    def set_local_model_callbacks(
+        self, on_start: Any | None = None, on_end: Any | None = None
+    ) -> None:
+        """Register UI callbacks fired around local-model requests."""
+        self._model_start_callback = on_start
+        self._model_end_callback = on_end
+
+    def _notify_model_start(self) -> None:
+        callback = self._model_start_callback
+        if callback is not None:
+            try:
+                callback()
+            except Exception:
+                pass
+
+    def _notify_model_end(self) -> None:
+        callback = self._model_end_callback
+        if callback is not None:
+            try:
+                callback()
+            except Exception:
+                pass
+
+    def _get_local_model_client(self) -> Any:
+        if self._local_model_client is None:
+            self._local_model_client = LocalModelClient()
+        return self._local_model_client
+
+    async def close_local_model(self) -> None:
+        """Stop the idle/active local model server, if one was created."""
+        client = self._local_model_client
+        if client is None:
+            return
+        close = getattr(client, "close", None) or getattr(
+            client, "aclose", None
+        )
+        if close is None:
+            return
+        try:
+            result = close()
+            if hasattr(result, "__await__"):
+                await result
+        except Exception:
+            pass
+
+    async def shutdown(self) -> None:
+        """Release background resources (called when the app exits)."""
+        await self.close_local_model()
+
+    @property
     def session(self) -> ConversationSession:
         """Conversation state for follow-ups and typo confirmations."""
         return self._session
@@ -208,6 +309,16 @@ class CommandRouter:
     def last_request(self) -> Request | None:
         """The request executed by the most recent execute_raw call."""
         return self._last_request
+
+    @property
+    def last_model_load_seconds(self) -> float | None:
+        """Local-model load/start time for the most recent request."""
+        return self._last_model_load_seconds
+
+    @property
+    def last_model_request_seconds(self) -> float | None:
+        """Local-model completion time for the most recent request."""
+        return self._last_model_request_seconds
 
     def clear_session(self) -> None:
         """Drop any pending follow-up or confirmation (/clear)."""
@@ -346,6 +457,8 @@ class CommandRouter:
         """
         stripped = raw.strip()
         self._last_request = None
+        self._last_model_load_seconds = None
+        self._last_model_request_seconds = None
         if stripped.startswith("/"):
             name = stripped.lstrip("/").strip().split()
             if name and name[0].lower() == "clear":
@@ -428,6 +541,15 @@ class CommandRouter:
                 draft.target, message
             )
 
+        if self._session.model_confirmation is not None:
+            pending = self._session.model_confirmation
+            self._session.clear()
+            if is_yes_or_y(raw):
+                return await self.execute(pending.request)
+            return self._session_response(
+                "session.cancel", format_cancelled()
+            )
+
         if self._session.confirmation is not None:
             if is_cancel(raw):
                 self._session.clear()
@@ -473,8 +595,107 @@ class CommandRouter:
                     "session.followup",
                     followup_prompt(followup.kind),
                 )
+            fallback = await self._try_local_model(raw, exc)
+            if fallback is not None:
+                return fallback
             return self._parse_error_response(exc)
         return await self._execute_or_confirm(raw, request)
+
+    async def _try_local_model(
+        self, raw: str, original_error: ParseError
+    ) -> Response | None:
+        """Ask the local model only after the deterministic parser failed."""
+        if not self._local_model_enabled:
+            return None
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("/"):
+            return None
+        if is_negated_request(stripped):
+            return None
+
+        client = self._get_local_model_client()
+        query = getattr(client, "query", None) or getattr(client, "ask", None)
+        if query is None:
+            return _make_response(
+                next_request_id(),
+                "",
+                False,
+                error=build_error(
+                    "failed", "Local model client cannot make requests."
+                ),
+            )
+        self._notify_model_start()
+        try:
+            calls = await query(stripped)
+        except LocalModelError as exc:
+            message = str(exc)
+            code = "timeout" if "timed out" in message.lower() else "failed"
+            if "not found" in message.lower():
+                code = "not_found"
+            return _make_response(
+                next_request_id(),
+                "",
+                False,
+                error=build_error(code, message),
+            )
+        except Exception as exc:
+            return _make_response(
+                next_request_id(),
+                "",
+                False,
+                error=build_error(
+                    "failed", f"Local model error: {exc}"
+                ),
+            )
+        finally:
+            self._last_model_load_seconds = getattr(
+                client, "last_load_seconds", None
+            )
+            self._last_model_request_seconds = getattr(
+                client, "last_request_seconds", None
+            )
+            self._notify_model_end()
+
+        if isinstance(calls, (dict, ModelCall)):
+            calls = [calls]
+        if not isinstance(calls, (list, tuple)) or len(calls) != 1:
+            return None
+        validated = validate_model_call(stripped, calls[0])
+        if validated is None:
+            return None
+        intent, args = validated
+        source_text = stripped
+        if intent == "sms.request":
+            source_text = "sms"
+        elif intent == "message.request":
+            source_text = "message"
+        elif intent == "whatsapp.request":
+            source_text = "whatsapp"
+        try:
+            request = Request(
+                intent=intent,
+                args=args,
+                source={
+                    "text": source_text,
+                    "rule": "local.model",
+                    "match": "smart",
+                },
+            )
+        except EnvelopeValidationError:
+            return None
+
+        if intent in READ_ONLY_INTENTS:
+            return await self.execute(request)
+        if intent in _MODEL_BUILTIN_CONFIRMED_INTENTS:
+            # Preserve the existing contact / SMS / messenger confirmation.
+            return await self.execute(request)
+        action = describe_model_action(intent, args)
+        self._session.set_model_confirmation(
+            ModelConfirmation(request=request, label=action)
+        )
+        return self._session_response(
+            "session.confirm", format_model_confirmation(action)
+        )
 
     @staticmethod
     def _take_hidden_message(request: Request) -> str | None:

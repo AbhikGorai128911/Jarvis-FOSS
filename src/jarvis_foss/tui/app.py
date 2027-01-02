@@ -24,17 +24,24 @@ class JarvisApp(App[None]):
     def __init__(self, platform: Platform | None = None) -> None:
         super().__init__()
         self._platform: Platform = platform or TermuxPlatform()
+        self._router: CommandRouter | None = None
 
     def on_mount(self) -> None:
         self.register_theme(JARVIS_THEME)
         self.theme = JARVIS_THEME.name
+        self._router = CommandRouter(self._platform)
         self.install_screen(
-            MainScreen(CommandRouter(self._platform), self._platform), name="main"
+            MainScreen(self._router, self._platform), name="main"
         )
         self.push_screen("main")
 
     async def on_unmount(self) -> None:
-        """Stop any active recording before the app closes."""
+        """Stop background processes and any active recording on exit."""
+        if self._router is not None:
+            try:
+                await self._router.shutdown()
+            except Exception:
+                pass
         stop_recording = getattr(self._platform, "stop_recording_on_exit", None)
         if stop_recording is not None:
             try:

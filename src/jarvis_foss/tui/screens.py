@@ -23,11 +23,13 @@ from jarvis_foss.tui.orb import (
 from jarvis_foss.tui.settings import (
     DEFAULT_ORB_DURATION,
     load_default_messenger,
+    load_local_model,
     load_orb_animation,
     load_orb_duration,
     load_spinner_speed,
     normalize_orb_duration,
     save_default_messenger,
+    save_local_model,
     save_orb_animation,
     save_orb_duration,
     save_spinner_speed,
@@ -38,6 +40,8 @@ from jarvis_foss.tui.widgets import (
     KeyHints,
     Orb,
     OFFSET_SLIDE_STEPS,
+    ORB_FRAME_INTERVAL,
+    ORB_THINKING_FRAME_INTERVAL,
     OrbDurationSlider,
     OutputLog,
     STATUS_BAR_HEIGHT,
@@ -180,7 +184,13 @@ class MainScreen(Screen):
         self._spinner_speed = load_spinner_speed()
         self._default_messenger = load_default_messenger()
         self._orb_animation = load_orb_animation()
+        self._local_model = load_local_model()
+        self._model_thinking = False
         self._router.default_messenger = self._default_messenger
+        self._router.local_model_enabled = self._local_model
+        self._router.set_local_model_callbacks(
+            self._begin_model_thinking, self._end_model_thinking
+        )
         self._messenger = MessengerMenuController()
         self._slash = SlashMenuController(
             lambda: self._spinner_speed,
@@ -193,6 +203,8 @@ class MainScreen(Screen):
             self._save_orb_animation,
             lambda: self._orb_duration,
             self._save_orb_duration,
+            lambda: self._local_model,
+            self._save_local_model,
         )
         self._orb_duration = load_orb_duration()
         self._orb_token = 0
@@ -242,6 +254,7 @@ class MainScreen(Screen):
 
     def on_unmount(self) -> None:
         """Stop timers and animations."""
+        self._router.set_local_model_callbacks(None, None)
         self._stop_slide()
         self._stop_orb_task()
         self._stop_clock()
@@ -683,20 +696,101 @@ class MainScreen(Screen):
                 orb.set_pixel_scale(scale)
                 self._place_orb_center(orb, x, y, cols, rows)
                 if progress >= 1.0:
+                    if self._model_thinking:
+                        # Keep the orb parked and animating at the status
+                        # bar while the local model is still thinking.
+                        shield.display = False
+                        if not orb.is_animating:
+                            orb.show(mode, end_scale, cols, rows)
+                            self._place_orb_center(
+                                orb, target_x, target_y, cols, rows
+                            )
+                        break
                     orb.hide()
                     orb.offset = Offset(0, 0)
                     shield.display = False
                     status_bar.set_reveal("full")
                     break
-                await asyncio.sleep(ORB_STEP_INTERVAL)
+                await asyncio.sleep(
+                    ORB_THINKING_FRAME_INTERVAL
+                    if self._model_thinking
+                    else ORB_STEP_INTERVAL
+                )
         except asyncio.CancelledError:
             raise
         finally:
             if token == self._orb_token:
                 self._orb_task = None
-                orb.hide()
-                orb.offset = Offset(0, 0)
-                shield.display = False
+                if self._model_thinking and orb.display:
+                    shield.display = False
+                else:
+                    orb.hide()
+                    orb.offset = Offset(0, 0)
+                    shield.display = False
+
+    def _set_thinking_animation_rate(self, thinking: bool) -> None:
+        """Limit orb/spinner repaints to <=8 fps while the model thinks."""
+        try:
+            orb = self.query_one("#orb", Orb)
+            orb.set_frame_interval(
+                ORB_THINKING_FRAME_INTERVAL
+                if thinking
+                else ORB_FRAME_INTERVAL
+            )
+        except NoMatches:
+            pass
+        try:
+            spinner = self.query_one("#activity-spinner", ActivitySpinner)
+            spinner.set_thinking(thinking)
+        except NoMatches:
+            pass
+
+    def _begin_model_thinking(self) -> None:
+        """Keep/show the orbiting orb while the local model is thinking."""
+        self._model_thinking = True
+        self._set_thinking_animation_rate(True)
+        if self._orb_task is not None:
+            # The home transition is already animating the orb and will
+            # keep it parked at the status bar when it sees this flag.
+            return
+        if self._is_home:
+            return
+        try:
+            orb = self.query_one("#orb", Orb)
+            status_bar = self.query_one("#status-bar", StatusBar)
+        except NoMatches:
+            return
+        mode = normalize_orb_mode(self._orb_animation)
+        scale, cols, rows = self._orb_geometry_for_screen(mode)
+        end_scale = scale * ORB_FLY_END_SCALE
+        orb.show(mode, end_scale, cols, rows)
+        origin = self.content_region
+        target_x = origin.x + origin.width / 2.0
+        target_y = origin.y + STATUS_BAR_HEIGHT / 2.0
+        self._place_orb_center(orb, target_x, target_y, cols, rows)
+        status_bar.set_reveal("hidden")
+        self.refresh(layout=True)
+
+    def _end_model_thinking(self) -> None:
+        """Hide the parked thinking orb once the model has replied."""
+        self._model_thinking = False
+        self._set_thinking_animation_rate(False)
+        if self._orb_task is not None:
+            # The in-flight home transition will finish normally and hide.
+            return
+        try:
+            orb = self.query_one("#orb", Orb)
+        except NoMatches:
+            return
+        if orb.display:
+            orb.hide()
+            orb.offset = Offset(0, 0)
+            self.refresh(layout=True)
+        try:
+            if not self._is_home:
+                self.query_one("#status-bar", StatusBar).set_reveal("full")
+        except NoMatches:
+            pass
 
     def _stop_orb_task(self, snap: bool = False) -> None:
         """Stop the orb animation, hiding the orb and echo shield."""
@@ -783,6 +877,17 @@ class MainScreen(Screen):
         self._default_messenger = value
         self._router.default_messenger = value
         return save_default_messenger(value)
+
+    def _save_local_model(self, value: bool) -> str | None:
+        self._local_model = bool(value)
+        self._router.local_model_enabled = self._local_model
+        error = save_local_model(self._local_model)
+        if not self._local_model:
+            try:
+                asyncio.create_task(self._router.close_local_model())
+            except RuntimeError:
+                pass
+        return error
 
     def _save_spinner_speed(self, level: int) -> str | None:
         self._spinner_speed = level
@@ -1139,6 +1244,14 @@ class MainScreen(Screen):
                         json.dumps(
                             request.to_dict(), indent=2, ensure_ascii=False
                         )
+                    )
+                load_seconds = self._router.last_model_load_seconds
+                request_seconds = self._router.last_model_request_seconds
+                if load_seconds is not None:
+                    output.write_line(f"Model load: {load_seconds:.2f}s")
+                if request_seconds is not None:
+                    output.write_line(
+                        f"Model request: {request_seconds:.2f}s"
                     )
             if result.message:
                 style = None if result.ok else "error"

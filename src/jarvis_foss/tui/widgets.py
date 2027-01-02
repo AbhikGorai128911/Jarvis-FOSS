@@ -52,6 +52,12 @@ SPINNER_STEP_INTERVAL = 0.03
 SPINNER_CYCLE_FRAMES = max(
     1, round(SPINNER_CYCLE_SECONDS / SPINNER_STEP_INTERVAL)
 )
+#: Minimum interval between spinner repaints during ordinary commands.
+SPINNER_REFRESH_INTERVAL = 0.08
+#: While the local model thinks, keep both orb and spinner repaints at
+#: <=8 fps so animation does not starve the model on a phone CPU.
+MODEL_THINKING_FRAME_INTERVAL = 0.13
+ORB_THINKING_FRAME_INTERVAL = MODEL_THINKING_FRAME_INTERVAL
 
 
 def spinner_cycle_frames_for_level(
@@ -448,6 +454,7 @@ class ActivitySpinner(Static):
         self._animation_timer: Timer | None = None
         self._last_refresh = 0.0
         self._preview_requested = False
+        self._thinking = False
         self._speed_level = DEFAULT_SPINNER_SPEED
         self._cycle_seconds = spinner_cycle_seconds(DEFAULT_SPINNER_SPEED)
         self._cycle_frames = SPINNER_CYCLE_FRAMES
@@ -478,6 +485,22 @@ class ActivitySpinner(Static):
     @property
     def step_interval(self) -> float:
         return self._step_interval
+
+    @property
+    def is_thinking(self) -> bool:
+        return self._thinking
+
+    @property
+    def refresh_interval(self) -> float:
+        if self._thinking:
+            return MODEL_THINKING_FRAME_INTERVAL
+        return SPINNER_REFRESH_INTERVAL
+
+    def set_thinking(self, thinking: bool) -> None:
+        """Slow spinner repaints while the local model is thinking."""
+        self._thinking = bool(thinking)
+        if not self._thinking and self._animating:
+            self._refresh_frame()
 
     def set_speed_level(self, level: int) -> None:
         """Apply a speed level immediately (also affects a live spinner)."""
@@ -575,7 +598,7 @@ class ActivitySpinner(Static):
         # Keep the logical cycle at the configured step interval while
         # coalescing screen repaints. Each repaint re-renders the whole
         # compositor screen on Textual, which is costly on a phone.
-        if not force and now - self._last_refresh < 0.08:
+        if not force and now - self._last_refresh < self.refresh_interval:
             return
         self._last_refresh = now
         self.refresh()
@@ -1105,6 +1128,7 @@ class Orb(Static):
         self._canvas_rows = 12
         self._palette = orb_palette(PALETTE["surface"])
         self._animation_timer: Timer | None = None
+        self._frame_interval = ORB_FRAME_INTERVAL
         self._last_tick = monotonic()
         self._shrink: _ShrinkState | None = None
         self._underlay_cache: dict[tuple, list] = {}
@@ -1137,6 +1161,20 @@ class Orb(Static):
     @property
     def is_shrinking(self) -> bool:
         return self._shrink is not None
+
+    @property
+    def frame_interval(self) -> float:
+        return self._frame_interval
+
+    def set_frame_interval(self, interval: float) -> None:
+        """Change the animation frame interval, restarting the timer if live."""
+        value = max(0.001, float(interval))
+        if value == self._frame_interval:
+            return
+        self._frame_interval = value
+        if self._animation_timer is not None:
+            self._stop_timer()
+            self._start_timer()
 
     def set_mode(self, mode: str) -> None:
         self._mode = normalize_orb_mode(mode)
@@ -1241,7 +1279,7 @@ class Orb(Static):
     def _start_timer(self) -> None:
         if self._animation_timer is None:
             self._animation_timer = self.set_interval(
-                ORB_FRAME_INTERVAL, self._tick
+                self._frame_interval, self._tick
             )
 
     def _stop_timer(self) -> None:
@@ -2170,6 +2208,8 @@ __all__ = [
     "KeyHints",
     "MAX_SPINNER_SPEED",
     "MIN_SPINNER_SPEED",
+    "MODEL_THINKING_FRAME_INTERVAL",
+    "ORB_THINKING_FRAME_INTERVAL",
     "ORB_DURATION_STOPS",
     "ORB_FRAME_INTERVAL",
     "ORB_MODES",
