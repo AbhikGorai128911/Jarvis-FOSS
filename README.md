@@ -28,11 +28,50 @@ A FOSS phone assistant — fresh start.
 - Natural phrases and typo correction with no AI, fully offline (`flash` also works for the torch)
 
 ## License
-MIT. See LICENSE.
+
+### Code
+Jarvis-FOSS source code is released under the MIT License. See
+[LICENSE](LICENSE).
+
+### Local model
+The optional local model (`jarvis-q8_0.gguf`) is a fine-tuned FunctionGemma
+270M model. It is **not** covered by the MIT License. It is provided under and
+subject to the Gemma Terms of Use; users must comply with those terms and the
+Gemma Prohibited Use Policy. See [NOTICE](NOTICE),
+[GEMMA_TERMS.txt](GEMMA_TERMS.txt), and
+[MODEL_LICENSE.md](MODEL_LICENSE.md).
+
+### Third-party projects
+Acknowledgements and license details for FunctionGemma, llama.cpp, Textual,
+Termux, Termux:API, Hugging Face TRL, and Transformers are in
+[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
 
 UI inspired by OpenCode.
 
-## Install
+## Release notes
+See [RELEASE_NOTES.md](RELEASE_NOTES.md) for v0.8.0 changes.
+
+## Install (Termux)
+Run this inside Termux on Android:
+```bash
+curl -fsSL https://raw.githubusercontent.com/AbhikGorai128911/Jarvis-FOSS/main/install.sh | bash
+```
+
+The installer:
+- exits with a message if it is not run inside Termux
+- installs `python`, `git`, `termux-api`, and optionally `llama-cpp`
+- installs Jarvis-FOSS v0.8.0 from the git tag (`JARVIS_REF` overrides the ref)
+- optionally downloads the ~300 MB local model with resumable download and
+  SHA256 verification (`JARVIS_MODEL_URL` overrides the model URL)
+- creates Jarvis's folders and offers to enable the Local model setting
+- checks that the Termux:API Android app responds, and explains how to install
+  it from the same source as Termux if it does not
+- reads prompts from `/dev/tty` and is safe to run more than once
+
+The optional model is subject to the Gemma Terms of Use, not the MIT license.
+See [MODEL_LICENSE.md](MODEL_LICENSE.md).
+
+For development from a checkout:
 ```bash
 pip install -e .
 ```
